@@ -18,8 +18,9 @@ layout of the growing chart, so render time grew with the square of the row coun
    measurement. The result is the same truncation as before.
 3. Caption and value positions are computed from the pre-measured boxes, so there are no
    reads inside the row loop.
-4. `dataReductionAlgorithm.top.count` 30000 → **1000**. Beyond 1,000 rows Power BI applies its
-   standard data reduction and shows its own "not all data is shown" indicator.
+4. `dataReductionAlgorithm.top.count` is unchanged at **30000**, and `capabilities.json` is
+   identical to the submitted version. Render time is now linear in the row count, so the
+   visual finishes at the full 30,000 rows (table below).
 
 Rendering is unchanged. Screenshots at 10, 50 and 200 rows, with short, long and very long
 category labels, match v1.1.0.30 pixel for pixel (0 differing pixels) with identical SVG.
@@ -28,9 +29,9 @@ category labels, match v1.1.0.30 pixel for pixel (0 differing pixels) with ident
 
 | Rows | v1.1.0.30 | v1.1.0.31 |
 |---|---|---|
-| 1,000 (new cap) | 3.7 s | 1.2 s |
-| 4,000 | 35.6 s | 3.7 s |
-| 30,000 | did not finish within 240 s | 28.4 s |
+| 1,000 | 4.0 s | 1.1 s |
+| 4,000 | 35.6 s | 4.2 s |
+| 30,000 | did not finish within 240 s | 29.3 s |
 
 ## Also
 
