@@ -322,5 +322,54 @@
    "now": "@@NaN",
    "then": 10
   }
+ ],
+ "shortmove": [
+  {
+   "category": "Big mover",
+   "now": 1000,
+   "then": 100
+  },
+  {
+   "category": "Tiny up",
+   "now": 503,
+   "then": 500
+  },
+  {
+   "category": "Tiny down",
+   "now": 497,
+   "then": 500
+  },
+  {
+   "category": "West",
+   "now": 95,
+   "then": 60
+  },
+  {
+   "category": "Flat",
+   "now": 700,
+   "then": 700
+  }
+ ],
+ "overflow-two": [
+  {
+   "category": "North",
+   "now": 840,
+   "then": 700
+  },
+  {
+   "category": "Extreme",
+   "now": "@@MAX",
+   "then": "@@-MAX"
+  },
+  {
+   "category": "Extreme 2",
+   "now": "@@MAX",
+   "then": "@@-MAX"
+  },
+  {
+   "category": "South",
+   "now": 410,
+   "then": 560
+  }
  ]
 }

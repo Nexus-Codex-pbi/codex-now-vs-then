@@ -147,6 +147,8 @@ export interface CometContext {
 const MARGIN = { left: 16, right: 16, top: 12 };
 const CAPTION_FAMILY = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif";
 const MIN_CHART = 96;
+/** Arrowhead length in px: the minimum legible head, used for every non-zero move. */
+const ARROW_HEAD = 7;
 
 // ── geometry helpers ────────────────────────────────────────────────────────────
 
@@ -315,8 +317,8 @@ function drawBand(g: GSel, ctx: CometContext, row: CometRow, scale: Scale, chart
 }
 
 /** The Then reading: a neutral hollow ring, never direction-tinted. */
-function drawThen(g: GSel, ctx: CometContext, x: number, y: number, r: number): void {
-    mark(g.append("circle") as unknown as AnySel, "nvt-then")
+function drawThen(g: GSel, ctx: CometContext, x: number, y: number, r: number): AnySel {
+    return mark(g.append("circle") as unknown as AnySel, "nvt-then")
         .attr("cx", x).attr("cy", y).attr("r", r)
         .attr("fill", ctx.hc.active ? ctx.hc.background : ctx.thenFill)
         .attr("stroke", ctx.hc.active ? ctx.hc.color : ctx.thenRing)
@@ -368,7 +370,8 @@ function categoryWidth(ctx: CometContext, capFraction: number): number {
 }
 
 /** Shared gridlines + tick labels + axis titles, drawn for the plot region of a style. */
-function drawAxis(ctx: CometContext, chartLeft: number, chartWidth: number, rowsTop: number, rowsHeight: number, edge: number): (totalHeight: number) => void {
+function drawAxis(ctx: CometContext, chartLeft: number, chartWidth: number, rowsTop: number, rowsHeight: number, edge: number,
+    bands?: { rowH: number; count: number; top: number; bottom: number }): (totalHeight: number) => void {
     const chartRight = chartLeft + chartWidth;
     const range: [number, number] = [edge, chartWidth - edge];
     const shared = ctx.scaleFor(null, range);
@@ -382,12 +385,19 @@ function drawAxis(ctx: CometContext, chartLeft: number, chartWidth: number, rows
             lastRight = x + half;
             return true;
         });
+        // With text above each track (trail) a full-height line would strike through it, so the
+        // gridline becomes a short tick per row, confined to that row's track band.
+        const spans: Array<[number, number]> = bands
+            ? Array.from({ length: bands.count }, (_, i): [number, number] => [rowsTop + i * bands.rowH + bands.top, rowsTop + i * bands.rowH + bands.bottom])
+            : [[rowsTop, rowsTop + rowsHeight]];
         ticks.forEach(v => {
-            mark(ctx.svg.append("line") as unknown as AnySel, "axis-gridline")
-                .attr("x1", chartLeft + shared(v)).attr("x2", chartLeft + shared(v))
-                .attr("y1", rowsTop).attr("y2", rowsTop + rowsHeight)
-                .attr("stroke", ctx.gridColor).attr("stroke-width", 1)
-                .attr("opacity", ctx.hc.active ? 1 : 0.7);
+            spans.forEach(([y1, y2]) => {
+                mark(ctx.svg.append("line") as unknown as AnySel, "axis-gridline")
+                    .attr("x1", chartLeft + shared(v)).attr("x2", chartLeft + shared(v))
+                    .attr("y1", y1).attr("y2", y2)
+                    .attr("stroke", ctx.gridColor).attr("stroke-width", 1)
+                    .attr("opacity", ctx.hc.active ? 1 : 0.7);
+            });
         });
     }
     // Tick labels and titles are appended last, so marks paint above the lines.
@@ -482,8 +492,14 @@ export function renderTapered(ctx: CometContext, clientHeightFree: number): bool
                 .attr("d", `M${thenX} ${cy}L${nowX} ${cy - half}L${nowX} ${cy + half}Z`)
                 .attr("fill", ctx.hc.active ? ctx.hc.color : col.dir)
                 .attr("fill-opacity", ctx.hc.active ? 1 : 0.55);
-            drawThen(g, ctx, thenX, cy, thenR);
+            const covered = Math.abs(nowX - thenX) < r + thenR + 2;
+            if (!covered) drawThen(g, ctx, thenX, cy, thenR);
             drawHead(g, ctx, idx, nowX, cy, r, col.dir);
+            if (covered) {
+                // A move shorter than the head would hide the Then ring under it: draw the ring on
+                // top, outline only, so both readings stay visible at the true positions.
+                drawThen(g, ctx, thenX, cy, thenR).attr("fill", "none");
+            }
         }
 
         // Right-aligned "Then -> Now" endpoint values.
@@ -576,20 +592,20 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
         } else {
             const dx = nowX - thenX;
             const s = dx >= 0 ? 1 : -1;
-            // The head is always at Now; when the move is no longer than the head, draw the head
-            // alone (never a backward shaft).
-            const headLen = Math.min(8, Math.abs(dx));
+            // The head is always at Now, tip exactly on the Now x, at least ARROW_HEAD long (the
+            // legibility floor), and drawn after the Then ring so the ring never covers it. The
+            // shaft is omitted when the move is no longer than the head (never a backward shaft).
             const stroke = ctx.hc.active ? ctx.hc.color : col.dir;
-            if (Math.abs(dx) > headLen) {
+            drawThen(g, ctx, thenX, cy, thenR);
+            if (Math.abs(dx) > ARROW_HEAD) {
                 mark(g.append("line") as unknown as AnySel, "nvt-shaft")
-                    .attr("x1", thenX).attr("x2", nowX - s * Math.max(0, headLen - 2))
+                    .attr("x1", thenX).attr("x2", nowX - s * (ARROW_HEAD - 2))
                     .attr("y1", cy).attr("y2", cy)
                     .attr("stroke", stroke).attr("stroke-width", 2).attr("stroke-linecap", "round");
             }
             mark(g.append("path") as unknown as AnySel, "nvt-arrowhead")
-                .attr("d", `M${nowX} ${cy}L${nowX - s * headLen} ${cy - 4.5}L${nowX - s * headLen} ${cy + 4.5}Z`)
-                .attr("fill", stroke);
-            drawThen(g, ctx, thenX, cy, thenR);
+                .attr("d", `M${nowX} ${cy}L${nowX - s * ARROW_HEAD} ${cy - 4.5}L${nowX - s * ARROW_HEAD} ${cy + 4.5}Z`)
+                .attr("fill", stroke).attr("stroke", ctx.hc.active ? ctx.hc.background : "none").attr("stroke-width", 0.75);
         }
 
         if (showThen) {
@@ -632,7 +648,9 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
     const rowsTop = MARGIN.top;
     const edge = r + 3;
     const xRange: [number, number] = [edge, chartWidth - edge];
-    const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge);
+    const trackCy = nameH + 4 + trackBlockH / 2;
+    const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge,
+        { rowH, count: rows.length, top: trackCy - th / 2 - 3, bottom: trackCy + th / 2 + 3 });
 
     rows.forEach((row, idx) => {
         const y = rowsTop + idx * rowH;

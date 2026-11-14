@@ -33,6 +33,10 @@ mut equal-row-draws-arrow 'if (row.change === 0) {
             drawEqual(g, ctx, idx, nowX, cy, r, col.dir);
         } else {
             const dx = nowX - thenX;'
+mut trail-full-height-gridlines '{ rowH, count: rows.length, top: trackCy - th / 2 - 3, bottom: trackCy + th / 2 + 3 });' 'undefined);'
+mut arrow-head-shrinks-to-the-move '`M${nowX} ${cy}L${nowX - s * ARROW_HEAD} ${cy - 4.5}L${nowX - s * ARROW_HEAD} ${cy + 4.5}Z`' '`M${nowX} ${cy}L${nowX - s * Math.min(8, Math.abs(dx))} ${cy - 4.5}L${nowX - s * Math.min(8, Math.abs(dx))} ${cy + 4.5}Z`'
+mut arrow-tip-off-now 'd", `M${nowX} ${cy}L${nowX - s * ARROW_HEAD}' 'd", `M${nowX - 2 * s} ${cy}L${nowX - s * ARROW_HEAD}'
+mut arrow-head-points-backward '`M${nowX} ${cy}L${nowX - s * ARROW_HEAD} ${cy - 4.5}L${nowX - s * ARROW_HEAD} ${cy + 4.5}Z`' '`M${nowX} ${cy}L${nowX + s * ARROW_HEAD} ${cy - 4.5}L${nowX + s * ARROW_HEAD} ${cy + 4.5}Z`'
 node "$HERE/build.cjs" > /dev/null 2>&1
 [ -z "$(git status --porcelain -- src)" ] && echo "src clean after mutations" || { echo "SRC DIRTY"; fail=1; }
 exit $fail

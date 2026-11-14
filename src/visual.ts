@@ -674,7 +674,7 @@ export class Visual implements IVisual {
     }
 
     private appendRangeNotice(): void {
-        const message = this.localizationManager.getDisplayName("Visual_UnsupportedRange_Rows")
+        const message = this.localizationManager.getDisplayName(this.unsupportedRangeRows === 1 ? "Visual_UnsupportedRange_Row" : "Visual_UnsupportedRange_Rows")
             .replace("{0}", String(this.unsupportedRangeRows));
         this.scrollContainer.append("div")
             .classed("nvt-range-notice", true)

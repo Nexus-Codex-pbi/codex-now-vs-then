@@ -92,7 +92,8 @@ def t05(browser):
             cats = page.evaluate("Array.from(document.querySelectorAll('.metric-row')).map(g => g.__data__.category)")
             check(cats == ['North', 'South', 'West'], f'{mode} overflow-row rows {cats}')
             notice = page.evaluate("(document.querySelector('.nvt-range-notice') || {}).textContent")
-            check(notice == STRINGS['Visual_UnsupportedRange_Rows'].replace('{0}', '1'), f'{mode} overflow-row notice {notice!r}')
+            check(notice == STRINGS['Visual_UnsupportedRange_Row'].replace('{0}', '1'), f'{mode} overflow-row notice {notice!r}')
+            check('1 category ' in notice and 'categories' not in notice, f'{mode} singular wording {notice!r}')
             dom = dom_text(page)
             check('Infinity' not in dom and not re.search(r'="[^"]*NaN', dom) and 'NaN' not in dom, f'{mode} overflow-row Infinity/NaN')
             check(failed_count(page) == 0 and not errors, f'{mode} overflow-row failed/errors')
@@ -102,7 +103,14 @@ def t05(browser):
         ctx, page, _ = mount(browser, FIX['overflow-row'], mode, extra={'strings': None})
         try:
             key = page.evaluate("(document.querySelector('.nvt-range-notice') || {}).textContent")
-            check(key == 'Visual_UnsupportedRange_Rows', f'{mode} notice key {key!r}')
+            check(key == 'Visual_UnsupportedRange_Row', f'{mode} notice key {key!r}')
+        finally:
+            ctx.close()
+        # two overflow rows: the plural wording
+        ctx, page, _ = mount(browser, FIX['overflow-two'], mode)
+        try:
+            notice = page.evaluate("(document.querySelector('.nvt-range-notice') || {}).textContent")
+            check(notice == STRINGS['Visual_UnsupportedRange_Rows'].replace('{0}', '2'), f'{mode} overflow-two notice {notice!r}')
         finally:
             ctx.close()
         # overflow-pct: em-dash change, never Infinity%
@@ -387,9 +395,98 @@ def t12(browser):
         raise Failure(f'{mode}: the identity assertion PASSED with a constant identity, so it cannot see a broken identity')
 
 
+
+# ── T13: trail gridlines never touch text ───────────────────────────────────────
+def rects_js():
+    return """() => {
+        const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+        const lines = Array.from(document.querySelectorAll('.axis-gridline')).map(box);
+        const texts = Array.from(document.querySelectorAll('svg text')).filter(t => t.textContent.trim()).map(t => ({t: t.textContent, b: box(t)}));
+        const hits = [];
+        for (const l of lines) for (const x of texts) {
+            const w = Math.max(l[2], l[0]) - Math.min(l[0], l[2]);
+            if (l[0] <= x.b[2] && l[2] >= x.b[0] && l[1] <= x.b[3] && l[3] >= x.b[1]) hits.push(x.t);
+        }
+        return {lines: lines.length, texts: texts.length, hits};
+    }"""
+
+
+def t13(browser):
+    seen = 0
+    for fx in ('normal', 'longlabels', 'shortmove', 'negequal'):
+        for theme in ('light', 'dark', 'hc'):
+            for vp in ('narrow', 'wide'):
+                ctx, page, _ = mount(browser, FIX[fx], 'trail', theme, vp)
+                try:
+                    info = page.evaluate(rects_js())
+                    check(info['lines'] > 0, f'trail {fx} {theme} {vp}: no gridline ticks drawn (test would pass vacuously)')
+                    check(not info['hits'], f'trail {fx} {theme} {vp}: gridline crosses text {info["hits"][:3]}')
+                    seen += info['lines']
+                finally:
+                    ctx.close()
+    print(f'   trail gridline ticks checked against all text boxes: {seen}')
+
+
+# ── T14: arrow heads are legible, tip at Now, no head on equal rows ─────────────
+ARROW_JS = """() => Array.from(document.querySelectorAll('.metric-row')).map(g => {
+    const d = g.__data__;
+    const head = g.querySelector('.nvt-arrowhead');
+    const out = {category: d.category, change: d.change, hasHead: !!head};
+    if (head) {
+        const b = head.getBBox();
+        const pts = head.getAttribute('d').match(/-?[0-9.]+/g).map(Number);
+        out.tipX = pts[0]; out.baseX = pts[2]; out.bboxW = b.width;
+        const m = g.querySelector('.nvt-now-value');
+    }
+    return out;
+})"""
+
+
+def t14(browser):
+    checked = 0
+    for fx in ('normal', 'shortmove', 'negequal', 'bands'):
+        for theme in ('light', 'dark', 'hc'):
+            for vp in ('narrow', 'wide'):
+                ctx, page, _ = mount(browser, FIX[fx], 'arrow', theme, vp)
+                try:
+                    rows = page.evaluate(ARROW_JS)
+                    # Independent Now x: the Then rings (and the equal rows' heads) sit at scale(value) on the
+                    # shared axis, so fit x = a*value + b through them and predict scale(now) for each row.
+                    pts = page.evaluate("""() => Array.from(document.querySelectorAll('.metric-row')).map(g => {
+                        const d = g.__data__;
+                        const ring = g.querySelector('circle.nvt-then');
+                        const eq = d.change === 0;
+                        const x = ring ? Number(ring.getAttribute('cx')) : null;
+                        return {then: d.thenValue, now: d.nowValue, x, eq}; })""")
+                    refs = [(p_['then'], p_['x']) for p_ in pts if p_['x'] is not None and not p_['eq']]
+                    check(len(refs) >= 2, f'arrow {fx} {theme} {vp}: fewer than two reference rings')
+                    (v0, x0), (v1, x1) = refs[0], max(refs, key=lambda r_: abs(r_[0] - refs[0][0]))
+                    a = (x1 - x0) / (v1 - v0)
+                    for v, x in refs:
+                        check(abs((x0 + a * (v - v0)) - x) <= 0.5, f'arrow {fx} {theme} {vp}: scale is not shared/linear, reference fit failed')
+                    nowx = [x0 + a * (p_['now'] - v0) for p_ in pts]
+                    for row, nx in zip(rows, nowx):
+                        label = f'arrow {fx} {theme} {vp} {row["category"]}'
+                        if row['change'] == 0:
+                            check(not row['hasHead'], f'{label}: equal row draws an arrowhead')
+                            continue
+                        check(row['hasHead'], f'{label}: no arrowhead for change {row["change"]}')
+                        travel = row['tipX'] - row['baseX']  # sign gives the direction, magnitude the head length
+                        check(abs(travel) >= 5, f'{label}: head only {abs(travel):.2f}px long')
+                        check(abs(row['bboxW']) >= 5, f'{label}: head bbox only {row["bboxW"]:.2f}px wide')
+                        up = row['change'] > 0
+                        check(travel * (1 if up else -1) > 0, f'{label}: head points the wrong way (tip-base {travel:.2f}, change {row["change"]})')
+                        check(abs(row['tipX'] - nx) <= 0.5, f'{label}: tip {row["tipX"]} != Now x {nx}')
+                        checked += 1
+                finally:
+                    ctx.close()
+    print(f'   arrowheads checked (non-zero rows, 3 themes, 2 viewports): {checked}')
+
+
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
-         ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12)]
+         ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12),
+         ('T13', 'trail gridlines never touch text', t13), ('T14', 'arrow heads legible, tip at Now', t14)]
 
 
 def main():
