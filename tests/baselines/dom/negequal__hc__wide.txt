@@ -1,0 +1,136 @@
+<div id="host" style="width: 1024px; height: 560px;">
+  <div class="now-vs-then-scroll" style="width: 1024px; height: 560px; overflow: hidden auto; position: relative; box-sizing: border-box; background-color: rgb(0, 0, 0);">
+    <div class="now-vs-then-title" style="display: none;">
+    <svg class="now-vs-then-svg" height="498" width="1024">
+      <defs>
+      <line class="axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="234.07" x2="234.07" y1="12" y2="480">
+      <line class="axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="373.15" x2="373.15" y1="12" y2="480">
+      <line class="axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="512.23" x2="512.23" y1="12" y2="480">
+      <line class="axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="651.31" x2="651.31" y1="12" y2="480">
+      <line class="axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="790.39" x2="790.39" y1="12" y2="480">
+      <g aria-label="Delta; Then -60; Now -40; Change +33.3%" class="metric-row" role="button" style="color: rgb(255, 255, 255);" tabindex="0" transform="translate(0, 12)">
+        <rect fill="transparent" height="62" style="cursor: pointer;" width="1024" x="0" y="0">
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-decoration="none" x="16" y="13">
+          "Delta"
+        <rect fill="#ffffff" height="4" opacity="1" rx="2" width="742" x="176" y="40">
+        <line opacity="0.55" stroke="#ffffff" stroke-linecap="round" stroke-width="3" x1="234.07" x2="373.15" y1="42" y2="42">
+        <circle cx="234.07" cy="42" fill="#000000" r="6" stroke="#ffffff" stroke-width="2.5">
+        <circle cx="373.15" cy="42" fill="#ffffff" r="7" stroke="#ffffff" stroke-width="2" style="filter: none;">
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="400" text-anchor="middle" x="234.07" y="30">
+          "Then"
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="600" text-anchor="middle" x="373.15" y="30">
+          "Now"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" opacity="1" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="234.07" y="64">
+          "-60.0"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="373.15" y="64">
+          "-40.0"
+        <rect fill="#ffffff" height="21" opacity="0.12" rx="10.5" width="72" x="930" y="31.5">
+        <text dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="966" y="42">
+          "▲ +33.3%"
+      <g aria-label="Cash; Then 0; Now -10; Change —" class="metric-row" role="button" style="color: rgb(255, 255, 255);" tabindex="0" transform="translate(0, 90)">
+        <rect fill="transparent" height="62" style="cursor: pointer;" width="1024" x="0" y="0">
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-decoration="none" x="16" y="13">
+          "Cash"
+        <rect fill="#ffffff" height="4" opacity="1" rx="2" width="742" x="176" y="40">
+        <line opacity="0.55" stroke="#ffffff" stroke-linecap="round" stroke-width="3" x1="581.77" x2="651.31" y1="42" y2="42">
+        <circle cx="651.31" cy="42" fill="#000000" r="6" stroke="#ffffff" stroke-width="2.5">
+        <circle cx="581.77" cy="42" fill="#ffffff" r="7" stroke="#ffffff" stroke-width="2" style="filter: none;">
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="400" text-anchor="middle" x="651.31" y="30">
+          "Then"
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="600" text-anchor="middle" x="581.77" y="30">
+          "Now"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" opacity="1" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="651.31" y="64">
+          "0.0"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="581.77" y="64">
+          "-10.0"
+        <rect fill="#ffffff" height="21" opacity="0.12" rx="10.5" width="60" x="930" y="31.5">
+        <text dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="960" y="42">
+          "—"
+      <g aria-label="Zero; Then 0; Now 0; Change +0%" class="metric-row" role="button" style="color: rgb(255, 255, 255);" tabindex="0" transform="translate(0, 168)">
+        <rect fill="transparent" height="62" style="cursor: pointer;" width="1024" x="0" y="0">
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-decoration="none" x="16" y="13">
+          "Zero"
+        <rect fill="#ffffff" height="4" opacity="1" rx="2" width="742" x="176" y="40">
+        <line opacity="0.55" stroke="#ffffff" stroke-linecap="round" stroke-width="3" x1="651.31" x2="651.31" y1="42" y2="42">
+        <circle cx="651.31" cy="42" fill="#000000" r="6" stroke="#ffffff" stroke-width="2.5">
+        <circle cx="651.31" cy="42" fill="#ffffff" r="7" stroke="#ffffff" stroke-width="2" style="filter: none;">
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="400" text-anchor="end" x="647.31" y="30">
+          "Then"
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="600" text-anchor="start" x="655.31" y="30">
+          "Now"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" opacity="1" style="font-feature-settings: "tnum";" text-anchor="end" text-decoration="none" x="647.31" y="64">
+          "0.0"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="start" text-decoration="none" x="655.31" y="64">
+          "0.0"
+        <rect fill="#ffffff" height="21" opacity="0.12" rx="10.5" width="60" x="930" y="31.5">
+        <text dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="960" y="42">
+          "+0.0%"
+      <g aria-label="Flat A; Then -25; Now -25; Change +0%" class="metric-row" role="button" style="color: rgb(255, 255, 255);" tabindex="0" transform="translate(0, 246)">
+        <rect fill="transparent" height="62" style="cursor: pointer;" width="1024" x="0" y="0">
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-decoration="none" x="16" y="13">
+          "Flat A"
+        <rect fill="#ffffff" height="4" opacity="1" rx="2" width="742" x="176" y="40">
+        <line opacity="0.55" stroke="#ffffff" stroke-linecap="round" stroke-width="3" x1="477.46" x2="477.46" y1="42" y2="42">
+        <circle cx="477.46" cy="42" fill="#000000" r="6" stroke="#ffffff" stroke-width="2.5">
+        <circle cx="477.46" cy="42" fill="#ffffff" r="7" stroke="#ffffff" stroke-width="2" style="filter: none;">
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="400" text-anchor="end" x="473.46" y="30">
+          "Then"
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="600" text-anchor="start" x="481.46" y="30">
+          "Now"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" opacity="1" style="font-feature-settings: "tnum";" text-anchor="end" text-decoration="none" x="473.46" y="64">
+          "-25.0"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="start" text-decoration="none" x="481.46" y="64">
+          "-25.0"
+        <rect fill="#ffffff" height="21" opacity="0.12" rx="10.5" width="60" x="930" y="31.5">
+        <text dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="960" y="42">
+          "+0.0%"
+      <g aria-label="Flat B; Then 15; Now 15; Change +0%" class="metric-row" role="button" style="color: rgb(255, 255, 255);" tabindex="0" transform="translate(0, 324)">
+        <rect fill="transparent" height="62" style="cursor: pointer;" width="1024" x="0" y="0">
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-decoration="none" x="16" y="13">
+          "Flat B"
+        <rect fill="#ffffff" height="4" opacity="1" rx="2" width="742" x="176" y="40">
+        <line opacity="0.55" stroke="#ffffff" stroke-linecap="round" stroke-width="3" x1="755.62" x2="755.62" y1="42" y2="42">
+        <circle cx="755.62" cy="42" fill="#000000" r="6" stroke="#ffffff" stroke-width="2.5">
+        <circle cx="755.62" cy="42" fill="#ffffff" r="7" stroke="#ffffff" stroke-width="2" style="filter: none;">
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="400" text-anchor="end" x="751.62" y="30">
+          "Then"
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="600" text-anchor="start" x="759.62" y="30">
+          "Now"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" opacity="1" style="font-feature-settings: "tnum";" text-anchor="end" text-decoration="none" x="751.62" y="64">
+          "15.0"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="start" text-decoration="none" x="759.62" y="64">
+          "15.0"
+        <rect fill="#ffffff" height="21" opacity="0.12" rx="10.5" width="60" x="930" y="31.5">
+        <text dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="960" y="42">
+          "+0.0%"
+      <g aria-label="Swing; Then -30; Now 30; Change +200%" class="metric-row" role="button" style="color: rgb(255, 255, 255);" tabindex="0" transform="translate(0, 402)">
+        <rect fill="transparent" height="62" style="cursor: pointer;" width="1024" x="0" y="0">
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-decoration="none" x="16" y="13">
+          "Swing"
+        <rect fill="#ffffff" height="4" opacity="1" rx="2" width="742" x="176" y="40">
+        <line opacity="0.55" stroke="#ffffff" stroke-linecap="round" stroke-width="3" x1="442.69" x2="859.93" y1="42" y2="42">
+        <circle cx="442.69" cy="42" fill="#000000" r="6" stroke="#ffffff" stroke-width="2.5">
+        <circle cx="859.93" cy="42" fill="#ffffff" r="7" stroke="#ffffff" stroke-width="2" style="filter: none;">
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="400" text-anchor="middle" x="442.69" y="30">
+          "Then"
+        <text fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="600" text-anchor="middle" x="859.93" y="30">
+          "Now"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" opacity="1" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="442.69" y="64">
+          "-30.0"
+        <text fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="859.93" y="64">
+          "30.0"
+        <rect fill="#ffffff" height="21" opacity="0.12" rx="10.5" width="78" x="930" y="31.5">
+        <text dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="969" y="42">
+          "▲ +200.0%"
+      <text class="axis-tick-label" fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="234.07" y="492">
+        "-60.0"
+      <text class="axis-tick-label" fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="373.15" y="492">
+        "-40.0"
+      <text class="axis-tick-label" fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="512.23" y="492">
+        "-20.0"
+      <text class="axis-tick-label" fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="651.31" y="492">
+        "0.0"
+      <text class="axis-tick-label" fill="#ffffff" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="790.39" y="492">
+        "20.0"
+    <div class="codex-card-signature codex-card-signature-tl" style="position: absolute; pointer-events: none; background: none; border-width: 4px medium medium 4px; border-style: solid none none solid; border-color: rgb(255, 255, 255) currentcolor currentcolor rgb(255, 255, 255); border-image: none; width: 52px; height: 52px; opacity: 1; filter: none; border-radius: 10px 0px 0px; top: 0px; left: 0px;">
+    <div class="codex-card-signature codex-card-signature-br" style="position: absolute; pointer-events: none; background: none; border-width: medium 4px 4px medium; border-style: none solid solid none; border-color: currentcolor rgb(255, 255, 255) rgb(255, 255, 255) currentcolor; border-image: none; width: 52px; height: 52px; opacity: 1; filter: none; border-radius: 0px 0px 10px; right: 0px; bottom: 0px;">

@@ -1,0 +1,9 @@
+CONTROL absent: 0/30 identical (png compared: True)
+  DIFFERS bands__dark__narrow
+  DIFFERS bands__dark__wide
+MUTATION M1-geometry: 30/30 files changed (control exit 1)
+CONTROL absent: 0/30 identical (png compared: True)
+  DIFFERS bands__dark__narrow
+  DIFFERS bands__dark__wide
+MUTATION M2-text: 30/30 files changed (control exit 1)
+tree clean after mutations

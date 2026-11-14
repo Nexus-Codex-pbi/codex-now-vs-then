@@ -1,0 +1,55 @@
+# controls on untouched tree 12d4e28d1954065aa5887ed78c7af8cc8a2edf96
+$ npx tsc --noEmit -p tsconfig.json
+exit=0
+$ npx eslint .
+exit=0
+$ npm audit
+To address issues that do not require attention, run:
+  npm audit fix
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+exit=1
+$ npm audit --omit=dev
+found 0 vulnerabilities
+exit=0
+$ preflight
+ok   pbiTimeBreakdown
+       resubmission version bump: ADVISORY: staged 1.1.0.15 matches what Partner Center already has — bump before any resubmission
+ok   pbiVarianceWaterfall
+       resubmission version bump: ADVISORY: staged 1.0.0.19 matches what Partner Center already has — bump before any resubmission
+ok   pbiZoneGauge
+----------------------------------------------------------------------
+note: no submitted-version record for 1 visual(s) — the version-bump rule was skipped for them (pbiInsightCard)
+All 16 clean against 5 known findings.
+exit=0
+$ sha256sum dist
+total 544
+-rw-rw-r-- 1 harmsolo harmsolo 37965 Jul 13 22:12 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.21.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 37967 Jul 20 23:04 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.22.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 37955 Jul 26 01:01 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.23.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 37999 Jul 30 00:19 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.24.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 38152 Jul 30 00:29 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.25.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 38590 Aug  5 07:00 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.26.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 38590 Aug  5 07:14 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.27.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 41480 Sep 14 22:43 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.28.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 41531 Sep 14 23:54 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.29.pbiviz
+-rw-r--r-- 1 harmsolo harmsolo 42467 Oct 14 11:26 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.30.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 38029 Jul 30 00:19 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742Dev.1.1.0.24.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 38181 Jul 30 00:29 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742Dev.1.1.0.25.pbiviz
+-rw-rw-r-- 1 harmsolo harmsolo 41382 Sep 13 08:56 codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742Dev.1.1.0.28.pbiviz
+-rw-r--r-- 1 harmsolo harmsolo   700 Oct 18 18:15 package.json
+drwxrwxr-x 2 harmsolo harmsolo  4096 Jul 26 01:01 resources
+43e2bd0e6a0ddfab9d61a0844aa3528793286b36c1e68444cb95ceb65d49dcea  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.21.pbiviz
+c0d7280e571abab1be7eb4766bd5f85a9478a69fbdf3eaa6dcd2c97e04295fde  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.22.pbiviz
+10a284de30b8d45ee0be9c1fae733a3eeee09c94708a74cebb652f0a83aab587  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.23.pbiviz
+e582a51163fb2f8f2fcc4e441893619da432245414725d750629cb12cdd78422  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.24.pbiviz
+51474c265d0b4fe8edeea7356d0996091ac1c3cf78d741f9ecd692dc7561c4ff  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.25.pbiviz
+79fc4bb7800c93e561a3bbdf78d45accf2bb189c3431621d7c4ee5451e5c0807  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.26.pbiviz
+78fdb703311f0abc8d4bcbf45b93e40c475a8acc5930777f65a3d10e13efa182  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.27.pbiviz
+ddf6c988e340d71b0b946a3d7fd44a5dfaf0f92d68778fe6e79dcaa53d06da0e  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.28.pbiviz
+2c53c330de837367fa052d3149bd0a1e66a7f7a3c92bc0edb614a35d07716420  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.29.pbiviz
+9701c0104753babecaea08f85f6b601b6823e0744d85ac5fe8baea1d1e1d4781  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.30.pbiviz
+c9e0bdf5b48bd54c7005ae546b1c934cea00f9b49c9d2c033d72ebe6c6c38c71  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742Dev.1.1.0.24.pbiviz
+5a182e6362e89992e037a038f81540f533fde98517c26d99bb9729d2b36081b4  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742Dev.1.1.0.25.pbiviz
+039434022032c572c99da7a9ab8fb2bc4e427b33272c2828ffaeaa0ba73bf01b  dist/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742Dev.1.1.0.28.pbiviz

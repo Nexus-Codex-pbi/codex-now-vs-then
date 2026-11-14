@@ -1,0 +1,302 @@
+[
+ {
+  "case": "normal__light__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "1f98a95067e0a8e2849820a214de7af77a1e557e2408a41e64e088bff24135ec",
+  "pngSha256": "b4c1d0d7b42c2cc4246574c8dd221c340faeb73514abfd48353f46ff927087c1"
+ },
+ {
+  "case": "normal__light__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "9f86d1ca05848a99c915513d1c29f80f611b513389e80c7f7036eb23532540d2",
+  "pngSha256": "ea997c70771b2aa65f1b015caba52b7e01cd996749f978ba757d21c1f8707ccf"
+ },
+ {
+  "case": "normal__dark__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "24df390b1aaee0ab16daaa0e59bbddd9cdf9d6dfb313693623767d9bdafd0b04",
+  "pngSha256": "83377d7104eae1bc767ff12953ec04c1138510b9db91a09a4e2007b47adcdf48"
+ },
+ {
+  "case": "normal__dark__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "a114d083fec6ccebb2683a3eb2ab4811634f0e3070a42ee71fbaa8bc3dcd278b",
+  "pngSha256": "23b6c467658fa881780b8a5928a980386474aef2131ada1ef6285c9307164701"
+ },
+ {
+  "case": "normal__hc__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "b49f8ad1d6e55df977a1db6b252fc10001c4ecb6b48abf1f888dc8b248700a54",
+  "pngSha256": "d20da72d0c66d0f3aafac0ae4a4a920b36ef61e84dc7c41aa26b93c153c510cf"
+ },
+ {
+  "case": "sort__light__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "3957c1e7c5e3c91bfe9134e7853f01b508d10f1f6dd8a350edc481decb557cb3",
+  "pngSha256": "37352840f1682c5834e92b56a108fa1df1df1b05ee71ad8a710719c245392263"
+ },
+ {
+  "case": "sort__light__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "5c809bd5c14a1573e036c3d1e86db4093849c4161ab9d4d1bfd220326cc1f16f",
+  "pngSha256": "6957c8595aaff4dc58e1586df97b488a532bf4ad10a810d76c6aa80f0c088b1f"
+ },
+ {
+  "case": "sort__dark__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "caedec9672b48b42d733cae6175e2ceeaafced540dc137f7fc5a7b53d004d7c1",
+  "pngSha256": "1926a9ca0a57364c661af4a5345ae2fdf5d30afaeab5b0fbe4512f0a7b2c7a78"
+ },
+ {
+  "case": "sort__dark__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "5f394871f0ca34ded2d2dae7d922b621b13099dd5f37a857ded0186e06c1080e",
+  "pngSha256": "040b22cbb14da28102404493aee19eeb50c9e8c792cc0f2320694415373a241d"
+ },
+ {
+  "case": "sort__hc__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "add4cab8c54a09a13dff2f2da44a51564c0dde8a5dfe89a28a32f266df35d460",
+  "pngSha256": "b4d0fa03402725722e7b480100971ce8b8b177b835606437951724f1d9f8b090"
+ },
+ {
+  "case": "downgood__light__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "50d0699458c71ba4f533e81febb18f029ce1caaad5a4323be570f8d2af235721",
+  "pngSha256": "a8820eb15417af98c21f7b4b3f2e6824e3d101c044596fb5aa136e08b441b1ec"
+ },
+ {
+  "case": "downgood__light__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "11a3be5dcf556e3ea35513667ccddf9060f76183194f517004244fcdf643adc0",
+  "pngSha256": "8b14103a523979cd586db2f682c6b9df1ab105e96e4a0159c6b668bbd40942bb"
+ },
+ {
+  "case": "downgood__dark__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "e4bb88ce45562128ed191bca563773f59321066779be79ad2ed65e4b13de1905",
+  "pngSha256": "4d024dda294331bc43b04d637e9cdbad6b694f676c870891cc7458b11bb5ec58"
+ },
+ {
+  "case": "downgood__dark__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "ae5959dac23b31c7a761def1249325471b3b4eef3115d1d88f897c2113d1af93",
+  "pngSha256": "acd45087880cd00f9fbeb1e0fe38b5cabef847579d3e38e400c93dca3afd90ce"
+ },
+ {
+  "case": "downgood__hc__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "8a9d0e982cc830fe6c9e9125b1c77a4a16acc3c305d80f5650b5aca56a149bf0",
+  "pngSha256": "0555ffade560e3945a8bd0be4bf02a1f1f237ce0ed4977760c617ef4650b1c76"
+ },
+ {
+  "case": "bands__light__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "dbf3c2b74c27112bbbac0d3d65b688588322b954817281d1cd7883cfb10c16c2",
+  "pngSha256": "9d351cbb74bfb6af06ba9adec82f1544477862f26122d0a4eb10650b75cd0f4a"
+ },
+ {
+  "case": "bands__light__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "a7c89d98563d4865b2a9eca738c3a5c13ec3ded15256c2505ea54681e901f484",
+  "pngSha256": "ede6b6d23937518fba81e63cacfcf4ccee360bc7f783cc9e9b49536de7a9933d"
+ },
+ {
+  "case": "bands__dark__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "f8427fdf3dc92163621ea1a7b808aac3146afffc2607173ddb923962a864ca6b",
+  "pngSha256": "85f3f4c9a6edf1cbc0737c0321fa783339678c8d7bb5993d8143607144b23061"
+ },
+ {
+  "case": "bands__dark__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "34bc97be9932d73dec8174fd46e7b1e66c152963656f36fbff73b8fe4517a011",
+  "pngSha256": "71871c782126c91158b40e5f5e4e64934f58de02dc1984a90eeb59609d05da78"
+ },
+ {
+  "case": "bands__hc__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "7c6a0d7aeb7e27001098f60652c1f67d40426e62cff5d5965b68b3be6b73d52a",
+  "pngSha256": "7f3c408713abb0d0fc9d9e4b0955483a6e2c7e6250bf417af6ff763893ec0ce4"
+ },
+ {
+  "case": "negequal__light__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "d7bf3ee8a7199b4b78380a9ec375fa74bfe7412342be3f2fe08d5b2db3a25e2d",
+  "pngSha256": "cc5dd2a1a75660577891fbe51975e7d0574b907d2cccb2438142e062ecd769a8"
+ },
+ {
+  "case": "negequal__light__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "fe011a94b6af26e5f11177f3d9e40f23eae5b12220f45aa26a9d8772487632e2",
+  "pngSha256": "b7267c27e77ca0b090988d82f2be9013b0d6f56d753918c2bc81667da0ad171c"
+ },
+ {
+  "case": "negequal__dark__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "9752ef95974ad92acdb3b2aa30903c61d7c77ba92e7efb697ca70dc45fbab14a",
+  "pngSha256": "80722850dd0a34ef5de8bc14fe0c4ac6a3151293992b41ee0bad44b548a42246"
+ },
+ {
+  "case": "negequal__dark__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "6877abbb490095911b7bd86bbc014a3cb13a2f06e1c9bffa5f1daa836ffe42dc",
+  "pngSha256": "107b569f89ff9be890b82265451fe1bec663ac26209c342642d68274983f99f1"
+ },
+ {
+  "case": "negequal__hc__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "ee1ebf7fe27dc8ba050a20a1d272fbc8951b9cefc778b1f3a50cb92f8349552a",
+  "pngSha256": "77feace580fe41825875452e95f8a70986504f9b2635b2ceb24a1827ec6b0bc0"
+ },
+ {
+  "case": "longlabels__light__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "bcac5d7fd208175f00d2cba308b1ffdf34f284a0d2d1ca88ab5638f771aa5c79",
+  "pngSha256": "9bfcaeec4e9fac1cae67292bed179d66640e665998b2bcb4e28ddb318f86dc6f"
+ },
+ {
+  "case": "longlabels__light__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "3840af1df164e94e112e37ddef1c67d1b06180f29e9135d285ae4f887b0336ee",
+  "pngSha256": "d89197e60c90e1993d247ea6e440a9bbcb702936a9d6bbdef3484c0aebcb28c3"
+ },
+ {
+  "case": "longlabels__dark__narrow",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "6cc50195d19dbfd11250130aa13cdcbc61e641debd81b7a02abec9e5b58aa902",
+  "pngSha256": "39cf82f928bf4db31f89d11eff2072cbcf287239282540139aacc5e1d1884428"
+ },
+ {
+  "case": "longlabels__dark__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "0274ce44f8692ba52a10a544682e49a9faa6ffcda13778cf73779916266c9198",
+  "pngSha256": "e5aeb41a8068348cee03a8443815d0ce549309be1a5d5fa041ecf26839cf7baf"
+ },
+ {
+  "case": "longlabels__hc__wide",
+  "pageErrors": [],
+  "renderingFailed": 0,
+  "failedDetail": [],
+  "started": 2,
+  "finished": 2,
+  "domSha256": "95f49e36eb1ec4a2e343fbddb393f8cd1e851e7bffb150160a4b24855cababcc",
+  "pngSha256": "01b0083c71a2eccda847edc677cc2f709501707bf5b9d4084dd0d541b9d13283"
+ }
+]

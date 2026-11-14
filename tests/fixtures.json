@@ -1,0 +1,326 @@
+{
+ "normal": [
+  {
+   "category": "North",
+   "now": 840,
+   "then": 700
+  },
+  {
+   "category": "South",
+   "now": 410,
+   "then": 560
+  },
+  {
+   "category": "East",
+   "now": 1320,
+   "then": 1320
+  },
+  {
+   "category": "West",
+   "now": 95,
+   "then": 60
+  },
+  {
+   "category": "Online",
+   "now": 2210,
+   "then": 2460
+  },
+  {
+   "category": "Retail",
+   "now": 780,
+   "then": 640
+  }
+ ],
+ "sort": [
+  {
+   "category": "Alpha",
+   "now": 50,
+   "then": 40,
+   "sortOrder": 3
+  },
+  {
+   "category": "Bravo",
+   "now": 30,
+   "then": 45,
+   "sortOrder": 1
+  },
+  {
+   "category": "Charlie",
+   "now": 70,
+   "then": 70,
+   "sortOrder": 2
+  },
+  {
+   "category": "Delta",
+   "now": 20,
+   "then": 10,
+   "sortOrder": 2
+  },
+  {
+   "category": "Echo",
+   "now": 60,
+   "then": 80,
+   "sortOrder": null
+  },
+  {
+   "category": "Foxtrot",
+   "now": 15,
+   "then": 5,
+   "sortOrder": null
+  }
+ ],
+ "downgood": [
+  {
+   "category": "Revenue",
+   "now": 900,
+   "then": 800,
+   "direction": "upIsGood"
+  },
+  {
+   "category": "Cost",
+   "now": 620,
+   "then": 700,
+   "direction": "downIsGood"
+  },
+  {
+   "category": "Defects",
+   "now": 42,
+   "then": 30,
+   "direction": "downIsGood"
+  },
+  {
+   "category": "Orders",
+   "now": 310,
+   "then": 380,
+   "direction": "upIsGood"
+  },
+  {
+   "category": "Returns",
+   "now": 12,
+   "then": 20,
+   "direction": "downIsGood"
+  },
+  {
+   "category": "Stock",
+   "now": 500,
+   "then": 500,
+   "direction": "downIsGood"
+  }
+ ],
+ "bands": [
+  {
+   "category": "Speed",
+   "now": 110,
+   "then": 95,
+   "low": 100,
+   "high": 130
+  },
+  {
+   "category": "Quality",
+   "now": 88,
+   "then": 92,
+   "low": 90,
+   "high": 100
+  },
+  {
+   "category": "Cost",
+   "now": 120,
+   "then": 100,
+   "low": 300,
+   "high": 340
+  },
+  {
+   "category": "Safety",
+   "now": 70,
+   "then": 60,
+   "low": 65,
+   "high": 90
+  },
+  {
+   "category": "Reach",
+   "now": 40,
+   "then": 55,
+   "low": null,
+   "high": null
+  },
+  {
+   "category": "Uptime",
+   "now": 99,
+   "then": 97,
+   "low": 95,
+   "high": 99.5
+  }
+ ],
+ "negequal": [
+  {
+   "category": "Delta",
+   "now": -40,
+   "then": -60
+  },
+  {
+   "category": "Cash",
+   "now": -10,
+   "then": 0
+  },
+  {
+   "category": "Zero",
+   "now": 0,
+   "then": 0
+  },
+  {
+   "category": "Flat A",
+   "now": -25,
+   "then": -25
+  },
+  {
+   "category": "Flat B",
+   "now": 15,
+   "then": 15
+  },
+  {
+   "category": "Swing",
+   "now": 30,
+   "then": -30
+  }
+ ],
+ "longlabels": [
+  {
+   "category": "Enterprise accounts - North America and Canada, strategic",
+   "now": 840,
+   "then": 700
+  },
+  {
+   "category": "Mid-market renewals across the Asia Pacific region (APAC)",
+   "now": 410,
+   "then": 560
+  },
+  {
+   "category": "Partner-sourced pipeline, including resellers and integrators",
+   "now": 1320,
+   "then": 1120
+  },
+  {
+   "category": "Self-serve conversions from the 14 day free trial funnel",
+   "now": 95,
+   "then": 60
+  },
+  {
+   "category": "Customer success expansion revenue (upsell and cross-sell)",
+   "now": 780,
+   "then": 780
+  }
+ ],
+ "overflow-row": [
+  {
+   "category": "North",
+   "now": 840,
+   "then": 700
+  },
+  {
+   "category": "Extreme",
+   "now": "@@MAX",
+   "then": "@@-MAX"
+  },
+  {
+   "category": "South",
+   "now": 410,
+   "then": 560
+  },
+  {
+   "category": "West",
+   "now": 95,
+   "then": 60
+  }
+ ],
+ "overflow-pct": [
+  {
+   "category": "North",
+   "now": 840,
+   "then": 700
+  },
+  {
+   "category": "Tiny base",
+   "now": 10000000000.0,
+   "then": 1e-300
+  },
+  {
+   "category": "South",
+   "now": 410,
+   "then": 560
+  }
+ ],
+ "overflow-span": [
+  {
+   "category": "High",
+   "now": "@@MAX",
+   "then": 0
+  },
+  {
+   "category": "Low",
+   "now": "@@-MAX",
+   "then": 0
+  }
+ ],
+ "battery": [
+  {
+   "category": "r0",
+   "now": null,
+   "then": 10
+  },
+  {
+   "category": "r1",
+   "now": "@@undef",
+   "then": 10
+  },
+  {
+   "category": "r2",
+   "now": "",
+   "then": 10
+  },
+  {
+   "category": "r3",
+   "now": " ",
+   "then": 10
+  },
+  {
+   "category": "r4",
+   "now": "abc",
+   "then": 10
+  },
+  {
+   "category": "r5",
+   "now": "@@false",
+   "then": 10
+  },
+  {
+   "category": "r6",
+   "now": 0,
+   "then": 10
+  },
+  {
+   "category": "r7",
+   "now": -5,
+   "then": 10
+  },
+  {
+   "category": "r8",
+   "now": "12",
+   "then": 10
+  },
+  {
+   "category": "r9",
+   "now": 42,
+   "then": 10
+  },
+  {
+   "category": "r10",
+   "now": "@@Inf",
+   "then": 10
+  },
+  {
+   "category": "r11",
+   "now": "@@NaN",
+   "then": 10
+  }
+ ]
+}
