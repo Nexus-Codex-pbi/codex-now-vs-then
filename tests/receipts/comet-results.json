@@ -1,5 +1,5 @@
 {
- "passed": 20,
+ "passed": 21,
  "failed": 0,
  "tests": [
   {
@@ -100,6 +100,11 @@
   {
    "test": "T23",
    "name": "Percentage Change tooltip label, Tapered default",
+   "result": "PASS"
+  },
+  {
+   "test": "T24",
+   "name": "Fix F arrow headings never overlap",
    "result": "PASS"
   }
  ]
