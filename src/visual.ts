@@ -24,7 +24,7 @@ import DataView = powerbi.DataView;
 import { VisualFormattingSettingsModel, alignSelfFor, textAlignFor } from "./settings";
 import { formatValue, clamp } from "./utils";
 import {
-    resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight,
+    resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight, CATEGORY_CAP,
     CometContext, CometRow, RowColors, TextStyle,
 } from "./cometStyles";
 
@@ -338,11 +338,22 @@ export class Visual implements IVisual {
 
             this.categoricalCategories = dataView?.categorical?.categories?.[0];
 
-            const rows = this.parseData(dataView);
-            // 1180.2.4: if the readings span more than a finite double can hold (with the
-            // headroom the axis padding needs), nothing can be placed honestly: say so, never draw
-            // Infinity/NaN coordinates and never draw an overflowing row as zero.
-            const rangeOverflow = rows.length > 0 && this.spanOverflows(rows);
+            let rows = this.parseData(dataView);
+            // 1180.2.4: a reading that cannot be placed on the domain the renderer actually uses
+            // is never drawn as Infinity/NaN or as zero. Only the domains in use are checked:
+            // independent axes check each row's own domain (an unplaceable row is omitted and
+            // counted, the others render); the shared axis checks the shared domain and its
+            // padding. Target bounds enter a domain wherever the renderers put them (always,
+            // shown or not), exactly as before the guard existed.
+            const axisMode = (this.formattingSettings.axisCard.axisMode.value?.value as string) || "shared";
+            if (axisMode === "perCategory") {
+                rows = rows.filter(row => {
+                    if (this.rowDomainUsable(row)) return true;
+                    this.unsupportedRangeRows++;
+                    return false;
+                });
+            }
+            const rangeOverflow = rows.length > 0 && axisMode !== "perCategory" && !this.sharedDomainUsable(rows);
             if (rows.length === 0 || rangeOverflow) {
                 this.titleEl.style.display = "none";
                 applyCardSignature(this.cornerSignature, this.formattingSettings.cardSignature, {
@@ -427,6 +438,7 @@ export class Visual implements IVisual {
             // Let the browser allocate border and scrollbar space, including
             // the title's actual wrapped height, before measuring the plot.
             let rendered: boolean;
+            let cometIncomplete = false;
             if (resolveMarkStyle(this.formattingSettings.comparisonCard.markStyle) === "dumbbell") {
                 const contentH = this.computeContentHeight(rows);
                 this.svg.attr("height", contentH);
@@ -441,6 +453,10 @@ export class Visual implements IVisual {
                 this.svg.attr("height", computeCometContentHeight(cometStyle, rows.length, ctx));
                 this.svg.attr("width", drawWidth);
                 rendered = renderComet(cometStyle, ctx, sc.clientHeight - this.titleEl.offsetHeight);
+                // Comet only: the host marked the data as segmented, or the category cap was reached,
+                // so the rows received may not be all the rows there are.
+                cometIncomplete = !!dataView?.metadata?.segment
+                    || (this.categoricalCategories?.values?.length ?? 0) >= CATEGORY_CAP;
             }
             if (!rendered) {
                 this.svg.attr("height", Math.max(0, sc.clientHeight - this.titleEl.offsetHeight));
@@ -448,6 +464,7 @@ export class Visual implements IVisual {
             }
             // 1180.2.4: rows left out for overflow are announced, never drawn as zero.
             if (this.unsupportedRangeRows > 0) this.appendRangeNotice();
+            if (cometIncomplete) this.appendDataNotice();
 
             this.eventService.renderingFinished(options);
         } catch (e) {
@@ -647,9 +664,19 @@ export class Visual implements IVisual {
     }
 
     // ─── Finite-overflow guards (1180.2.4) ────────────────────────────────────────
-    /** True when the plotted readings (and bands) span more than a finite double can hold, with
-     *  the headroom the axis padding needs. Plain loops: no spread over a large array. */
-    private spanOverflows(rows: MetricRow[]): boolean {
+    /** A padded domain is usable when its ends and its width are finite doubles. */
+    private domainUsable(lo: number, hi: number, pad: number): boolean {
+        const a = lo - pad;
+        const b = hi + pad;
+        return Number.isFinite(pad) && Number.isFinite(a) && Number.isFinite(b) && Number.isFinite(b - a);
+    }
+
+    /** The shared domain: every reading and target bound, padded 8% (custom min/max replace it). */
+    private sharedDomainUsable(rows: MetricRow[]): boolean {
+        const axisCard = this.formattingSettings.axisCard;
+        const customMin = parseFloat(axisCard.customAxisMin.value || "");
+        const customMax = parseFloat(axisCard.customAxisMax.value || "");
+        const custom = Number.isFinite(customMin) && Number.isFinite(customMax) && customMax > customMin;
         let min = Infinity;
         let max = -Infinity;
         const take = (v: number | null): void => {
@@ -663,14 +690,35 @@ export class Visual implements IVisual {
             take(rows[i].targetRangeLow);
             take(rows[i].targetRangeHigh);
         }
+        if (custom) {
+            // The domain is the typed pair: a reading is placeable while its position stays finite.
+            const width = customMax - customMin;
+            const place = (v: number): number => Math.abs(v - customMin) / width;
+            return Number.isFinite(width) && place(min) < 1e300 && place(max) < 1e300;
+        }
         const span = max - min;
-        const headroom = span * 3;
-        return !Number.isFinite(span) || !Number.isFinite(headroom)
-            || !Number.isFinite(min - headroom) || !Number.isFinite(max + headroom);
+        return Number.isFinite(span) && this.domainUsable(min, max, span * 0.08 || 1);
+    }
+
+    /** One row's own domain (independent axes): its readings and target bounds with the row padding. */
+    private rowDomainUsable(row: MetricRow): boolean {
+        const padPct = clamp(this.formattingSettings.axisCard.perCategoryPadding.value, 0, 200) / 100;
+        const values = [row.nowValue, row.thenValue, row.targetRangeLow, row.targetRangeHigh];
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let i = 0; i < values.length; i++) {
+            const v = values[i];
+            if (v === null) continue;
+            if (v < lo) lo = v;
+            if (v > hi) hi = v;
+        }
+        const span = hi - lo;
+        if (!Number.isFinite(span)) return false;
+        return this.domainUsable(lo, hi, span > 0 ? span * padPct : (Math.abs(hi) * padPct || 1));
     }
 
     private removeRangeNotice(): void {
-        this.scrollContainer?.selectAll(".nvt-range-notice").remove();
+        this.scrollContainer?.selectAll(".nvt-range-notice, .nvt-data-notice").remove();
     }
 
     private appendRangeNotice(): void {
@@ -682,6 +730,15 @@ export class Visual implements IVisual {
             .style("padding", "6px 16px 8px")
             .style("color", this.isHighContrast ? this.highContrastForeground : this.secondaryInk())
             .text(message);
+    }
+
+    private appendDataNotice(): void {
+        this.scrollContainer.append("div")
+            .classed("nvt-data-notice", true)
+            .style("font", "11px Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
+            .style("padding", "6px 16px 8px")
+            .style("color", this.isHighContrast ? this.highContrastForeground : this.secondaryInk())
+            .text(this.localizationManager.getDisplayName("Visual_IncompleteData"));
     }
 
     // ─── Comet mode: the same resolution renderDumbbell makes, handed to cometStyles.ts ───
@@ -765,6 +822,11 @@ export class Visual implements IVisual {
             decoration: lbl.badgeUnderline.value ? "underline" : "none",
             family: lbl.badgeFontFamily.value || stack, color: valColor,
         };
+
+        const endpointRaw = (lbl.endpointLabelColor.value?.value || "").trim();
+        const endpointOverride = endpointRaw && codex
+            ? forcedInk(endpointRaw, contrastInk(this.currentSurface, "#000000", "#ffffff"), codex, false)
+            : endpointRaw;
 
         const colors = (row: CometRow): RowColors => {
             const instanceObjects = this.categoricalCategories?.objects?.[row.categoryIndex];
@@ -859,6 +921,8 @@ export class Visual implements IVisual {
             showBadge: comp.showVarianceBadge.value,
             endpointFontSize: clamp(lbl.endpointLabelFontSize.value, 6, 24),
             endpointBold: lbl.endpointLabelBold.value,
+            endpointInk: this.isHighContrast ? null : (endpointOverride || null),
+            connectorWidth: Math.max(1, comp.connectorWidth.value),
             dotRadius,
             trackHeight: Math.max(1, style.trackHeight.value),
             rowSpacing: Math.max(4, style.rowSpacing.value),

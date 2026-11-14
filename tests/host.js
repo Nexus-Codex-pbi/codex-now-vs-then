@@ -19,7 +19,7 @@ const NVT_HARNESS_SENTINEL = "NVT_HARNESS_SENTINEL_9f3c";
 
     // rows: [{category, now, then, sortOrder?, direction?, format?, low?, high?}] -> categorical dataView.
     // A measure column exists only when some row carries its key (the roles are optional).
-    function buildDataView(rows, objects) {
+    function buildDataView(rows, objects, segment) {
         const categorySource = { displayName: 'Category', queryName: 't.category', roles: { category: true }, type: { text: true } };
         const categories = [{ source: categorySource, values: rows.map(r => r.category), identity: rows.map((r, i) => ({ index: i })) }];
         const columns = [categorySource];
@@ -35,7 +35,7 @@ const NVT_HARNESS_SENTINEL = "NVT_HARNESS_SENTINEL_9f3c";
             values.push({ source, values: rows.map(r => decode(r[key] === undefined && !Object.prototype.hasOwnProperty.call(r, key) ? null : r[key])) });
         }
         values.grouped = () => [{ values }];
-        return { metadata: { columns, objects: objects || {} }, categorical: { categories, values } };
+        return { metadata: Object.assign({ columns, objects: objects || {} }, segment ? { segment: {} } : {}), categorical: { categories, values } };
     }
 
     function makeHost(config, receipts) {
@@ -129,7 +129,7 @@ const NVT_HARNESS_SENTINEL = "NVT_HARNESS_SENTINEL_9f3c";
         instances[hostId] = inst;
         inst.options = {
             type: 2, viewport: { width: config.width || 480, height: config.height || 260 },
-            dataViews: [buildDataView(config.rows, config.objects)],
+            dataViews: [buildDataView(config.rows, config.objects, config.segment)],
         };
         visual.update(inst.options);
         return true;
@@ -143,7 +143,7 @@ const NVT_HARNESS_SENTINEL = "NVT_HARNESS_SENTINEL_9f3c";
         inst.root.style.height = `${config.height}px`;
         inst.options = {
             type: 2, viewport: { width: config.width, height: config.height },
-            dataViews: [buildDataView(config.rows, config.objects)],
+            dataViews: [buildDataView(config.rows, config.objects, config.segment)],
         };
         inst.visual.update(inst.options);
     }

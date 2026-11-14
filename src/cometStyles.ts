@@ -112,6 +112,10 @@ export interface CometContext {
     showBadge: boolean;
     endpointFontSize: number;
     endpointBold: boolean;
+    /** Endpoint Label Color when the user set one (Arrow's column headings); null = muted ink. */
+    endpointInk: string | null;
+    /** Connector Width setting (px): Arrow shaft, Trail band, Tapered tail width. */
+    connectorWidth: number;
     dotRadius: number;
     trackHeight: number;
     rowSpacing: number;
@@ -147,6 +151,10 @@ export interface CometContext {
 const MARGIN = { left: 16, right: 16, top: 12 };
 const CAPTION_FAMILY = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif";
 const MIN_CHART = 96;
+/** Must equal capabilities.json dataViewMappings[0].categorical.categories.dataReductionAlgorithm.top.count
+ *  (tests assert it). At this many received categories the host may have cut the data short. */
+export const CATEGORY_CAP = 30000;
+const DEFAULT_CONNECTOR = 3;
 /** Arrowhead length in px: the minimum legible head, used for every non-zero move. */
 const ARROW_HEAD = 7;
 
@@ -156,8 +164,14 @@ function headRadius(ctx: CometContext, style: CometStyle): number {
     return style === "trail" ? Math.max(3, ctx.dotRadius - 1) : Math.max(3, ctx.dotRadius);
 }
 
-function singleLineHeight(ctx: CometContext): number {
-    return Math.max(ctx.cat.size, ctx.val.size, ctx.then.size, ctx.showBadge ? ctx.badge.size + 8 : 0, ctx.dotRadius * 2 + 4);
+/** Only Arrow carries a pill in a single line: Tapered has no badge, so badge settings never size it. */
+function singleLineHeight(ctx: CometContext, style: CometStyle): number {
+    return Math.max(ctx.cat.size, ctx.val.size, ctx.then.size, style === "arrow" && ctx.showBadge ? ctx.badge.size + 8 : 0, ctx.dotRadius * 2 + 4);
+}
+
+/** Connector Width relative to its default (3): the default renders the established look exactly. */
+function connectorScale(ctx: CometContext): number {
+    return clamp(ctx.connectorWidth, 1, 12) / DEFAULT_CONNECTOR;
 }
 
 function stackedHeights(ctx: CometContext): { nameH: number; trackBlockH: number } {
@@ -166,8 +180,10 @@ function stackedHeights(ctx: CometContext): { nameH: number; trackBlockH: number
     return { nameH, trackBlockH };
 }
 
+/** The heading row exists while at least one heading does: THEN/NOW follow Show Now/Then Labels,
+ *  CHANGE follows the badge setting. */
 function arrowHeaderHeight(ctx: CometContext): number {
-    return ctx.showLabels ? ctx.endpointFontSize + 8 : 0;
+    return ctx.showLabels || ctx.showBadge ? ctx.endpointFontSize + 8 : 0;
 }
 
 function rowHeight(ctx: CometContext, style: CometStyle): number {
@@ -175,7 +191,7 @@ function rowHeight(ctx: CometContext, style: CometStyle): number {
         const { nameH, trackBlockH } = stackedHeights(ctx);
         return nameH + 4 + trackBlockH + ctx.rowSpacing;
     }
-    return singleLineHeight(ctx) + ctx.rowSpacing;
+    return singleLineHeight(ctx, style) + ctx.rowSpacing;
 }
 
 /** Content height from the settings (no fixed multiplier); the tick row and axis title extras
@@ -445,14 +461,16 @@ export function renderTapered(ctx: CometContext, clientHeightFree: number): bool
     const thenW = Math.ceil(widestValue(ctx, row => ctx.fmt(row.thenValue, row), ctx.then));
     const nowW = Math.ceil(widestValue(ctx, row => ctx.fmt(row.nowValue, row), ctx.val));
 
-    const blockW = (withThen: boolean): number => withThen ? thenW + 4 + arrowW + 4 + nowW : nowW;
+    // Show Now/Then Labels off removes the Then and Now value text (the ring, head and tooltip keep both).
+    const blockW = (withThen: boolean): number => !ctx.showLabels ? 0 : withThen ? thenW + 4 + arrowW + 4 + nowW : nowW;
+    const blockGap = ctx.showLabels ? gap : 0;
     // Degrade in order: everything; drop the Then value (the ring and tooltip keep it); narrow the name.
     let chosen: { catW: number; showThenValue: boolean; chartLeft: number; chartRight: number } | null = null;
     for (const attempt of [{ frac: 0.35, then: true }, { frac: 0.35, then: false }, { frac: 0.25, then: false }]) {
         const catW = categoryWidth(ctx, attempt.frac);
         const chartLeft = MARGIN.left + catW + 8;
-        const chartRight = ctx.width - MARGIN.right - blockW(attempt.then) - gap;
-        chosen = { catW, showThenValue: attempt.then, chartLeft, chartRight };
+        const chartRight = ctx.width - MARGIN.right - blockW(attempt.then) - blockGap;
+        chosen = { catW, showThenValue: attempt.then && ctx.showLabels, chartLeft, chartRight };
         if (chartRight - chartLeft >= MIN_CHART) break;
     }
     const { catW, showThenValue, chartLeft, chartRight } = chosen;
@@ -487,7 +505,8 @@ export function renderTapered(ctx: CometContext, clientHeightFree: number): bool
             drawEqual(g, ctx, idx, nowX, cy, r, col.dir);
         } else {
             // Tail: a point at the Then x widening to the head at the Now x (either direction).
-            const half = r * 0.85;
+            // Connector Width scales the tail's widest point (default = the established 0.85 r).
+            const half = Math.max(1, Math.min(r * 0.85 * connectorScale(ctx), rowH / 2 - 1));
             mark(g.append("path") as unknown as AnySel, "nvt-tail")
                 .attr("d", `M${thenX} ${cy}L${nowX} ${cy - half}L${nowX} ${cy + half}Z`)
                 .attr("fill", ctx.hc.active ? ctx.hc.color : col.dir)
@@ -502,13 +521,15 @@ export function renderTapered(ctx: CometContext, clientHeightFree: number): bool
             }
         }
 
-        // Right-aligned "Then -> Now" endpoint values.
+        // Right-aligned "Then -> Now" endpoint values (Show Now/Then Labels).
         if (showThenValue) {
             text(g, ctx, ctx.fmt(row.thenValue, row), thenRight, cy, ctx.then, "end", true, "nvt-then-value");
             text(g, ctx, arrowText, arrowX, cy,
                 { size: ctx.val.size, weight: "400", family: ctx.val.family, color: ctx.mutedInk }, "middle", false, "nvt-to");
         }
-        text(g, ctx, ctx.fmt(row.nowValue, row), nowRight, cy, { ...ctx.val, color: col.nowInk }, "end", true, "nvt-now-value");
+        if (ctx.showLabels) {
+            text(g, ctx, ctx.fmt(row.nowValue, row), nowRight, cy, { ...ctx.val, color: col.nowInk }, "end", true, "nvt-now-value");
+        }
         fadeIn(g, ctx, idx);
     });
     axisLabels(computeCometContentHeight("tapered", rows.length, ctx));
@@ -534,14 +555,22 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
     }) : [];
     const pillW = ctx.showBadge ? Math.max(...pillWidths) : 0;
 
-    const columnsW = (withThen: boolean): number =>
-        (ctx.showBadge ? pillW + gap : 0) + nowW + (withThen ? gap + thenW : 0);
+    // Columns present, joined by gaps: the pill follows the badge setting; the Then and Now
+    // value columns follow Show Now/Then Labels.
+    const columnsW = (withThen: boolean): number => {
+        const pieces: number[] = [];
+        if (ctx.showBadge) pieces.push(pillW);
+        if (ctx.showLabels) pieces.push(nowW);
+        if (ctx.showLabels && withThen) pieces.push(thenW);
+        return pieces.reduce((a, b) => a + b, 0) + gap * Math.max(0, pieces.length - 1);
+    };
+    const trailingGap = ctx.showBadge || ctx.showLabels ? gap : 0;
     let chosen: { catW: number; showThen: boolean; chartLeft: number; chartRight: number } | null = null;
     for (const attempt of [{ frac: 0.35, then: true }, { frac: 0.35, then: false }, { frac: 0.25, then: false }]) {
         const catW = categoryWidth(ctx, attempt.frac);
         const chartLeft = MARGIN.left + catW + 8;
-        const chartRight = ctx.width - MARGIN.right - columnsW(attempt.then) - gap;
-        chosen = { catW, showThen: attempt.then, chartLeft, chartRight };
+        const chartRight = ctx.width - MARGIN.right - columnsW(attempt.then) - trailingGap;
+        chosen = { catW, showThen: attempt.then && ctx.showLabels, chartLeft, chartRight };
         if (chartRight - chartLeft >= MIN_CHART) break;
     }
     const { catW, showThen, chartLeft, chartRight } = chosen;
@@ -552,22 +581,22 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
     let cursor = ctx.width - MARGIN.right;
     const pillX = ctx.showBadge ? cursor - pillW : cursor;
     if (ctx.showBadge) cursor = pillX - gap;
-    const nowCx = cursor - nowW / 2;
-    cursor -= nowW;
+    const nowCx = ctx.showLabels ? cursor - nowW / 2 : 0;
+    if (ctx.showLabels) cursor -= nowW;
     const thenCx = showThen ? cursor - gap - thenW / 2 : 0;
 
     const rowsTop = MARGIN.top + headerH;
     const edge = r + 3;
     const xRange: [number, number] = [edge, chartWidth - edge];
 
-    if (ctx.showLabels) {
-        const hs = { size: Math.max(6, ctx.endpointFontSize), weight: ctx.endpointBold ? "700" : "600", family: CAPTION_FAMILY, color: ctx.mutedInk };
+    if (headerH > 0) {
+        const hs = { size: Math.max(6, ctx.endpointFontSize), weight: ctx.endpointBold ? "700" : "600", family: CAPTION_FAMILY, color: ctx.endpointInk ?? ctx.mutedInk };
         const hy = MARGIN.top + headerH / 2;
         const header = (label: string, cx: number, cls: string): void => {
             text(ctx.svg, ctx, label, cx, hy, hs, "middle", false, cls).attr("letter-spacing", "0.08em");
         };
         if (showThen) header(ctx.thenLabel.toUpperCase(), thenCx, "nvt-col-head");
-        header(ctx.nowLabel.toUpperCase(), nowCx, "nvt-col-head");
+        if (ctx.showLabels) header(ctx.nowLabel.toUpperCase(), nowCx, "nvt-col-head");
         if (ctx.showBadge) header("CHANGE", pillX + pillW / 2, "nvt-col-head");
     }
     const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge);
@@ -596,12 +625,13 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
             // legibility floor), and drawn after the Then ring so the ring never covers it. The
             // shaft is omitted when the move is no longer than the head (never a backward shaft).
             const stroke = ctx.hc.active ? ctx.hc.color : col.dir;
+            const shaftW = clamp(2 * connectorScale(ctx), 1, 6);
             drawThen(g, ctx, thenX, cy, thenR);
             if (Math.abs(dx) > ARROW_HEAD) {
                 mark(g.append("line") as unknown as AnySel, "nvt-shaft")
                     .attr("x1", thenX).attr("x2", nowX - s * (ARROW_HEAD - 2))
                     .attr("y1", cy).attr("y2", cy)
-                    .attr("stroke", stroke).attr("stroke-width", 2).attr("stroke-linecap", "round");
+                    .attr("stroke", stroke).attr("stroke-width", shaftW).attr("stroke-linecap", "round");
             }
             mark(g.append("path") as unknown as AnySel, "nvt-arrowhead")
                 .attr("d", `M${nowX} ${cy}L${nowX - s * ARROW_HEAD} ${cy - 4.5}L${nowX - s * ARROW_HEAD} ${cy + 4.5}Z`)
@@ -611,7 +641,9 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
         if (showThen) {
             text(g, ctx, ctx.fmt(row.thenValue, row), thenCx, cy, ctx.then, "middle", true, "nvt-then-value");
         }
-        text(g, ctx, ctx.fmt(row.nowValue, row), nowCx, cy, { ...ctx.val, color: col.nowInk }, "middle", true, "nvt-now-value");
+        if (ctx.showLabels) {
+            text(g, ctx, ctx.fmt(row.nowValue, row), nowCx, cy, { ...ctx.val, color: col.nowInk }, "middle", true, "nvt-now-value");
+        }
 
         if (ctx.showBadge) {
             const w = pillW;
@@ -634,12 +666,25 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
 
 // ── C: fading trail, stacked ────────────────────────────────────────────────────
 
+/** Fit the change text into `allowed` px: "Both" loses its second component first, then it is ellipsized. */
+function fitChange(full: string, allowed: number, width: (t: string) => number): string {
+    if (width(full) <= allowed) return full;
+    const first = full.split(" ")[0];
+    if (width(first) <= allowed) return first;
+    let t = first;
+    while (t.length > 1 && width(t + "…") > allowed) t = t.slice(0, -1);
+    return width(t + "…") <= allowed ? t + "…" : "";
+}
+
 export function renderTrail(ctx: CometContext, clientHeightFree: number): boolean {
     const rows = ctx.rows;
     const r = headRadius(ctx, "trail");
     const { nameH, trackBlockH } = stackedHeights(ctx);
     const rowH = rowHeight(ctx, "trail");
     const th = ctx.trackHeight + 2;
+    // Connector Width sets the trail band's thickness (default = the established track height + 2).
+    const bandH = clamp((ctx.trackHeight + 2) * connectorScale(ctx), 2, 14);
+    const bandHalf = Math.max(th, bandH) / 2;
 
     const chartLeft = MARGIN.left;
     const chartWidth = ctx.width - MARGIN.left - MARGIN.right;
@@ -650,7 +695,7 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
     const xRange: [number, number] = [edge, chartWidth - edge];
     const trackCy = nameH + 4 + trackBlockH / 2;
     const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge,
-        { rowH, count: rows.length, top: trackCy - th / 2 - 3, bottom: trackCy + th / 2 + 3 });
+        { rowH, count: rows.length, top: trackCy - bandHalf - 3, bottom: trackCy + bandHalf + 3 });
 
     rows.forEach((row, idx) => {
         const y = rowsTop + idx * rowH;
@@ -662,38 +707,57 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
         const nameY = nameH / 2;
         const cy = nameH + 4 + trackBlockH / 2;
 
-        // Right side of the name line: change (bold, direction ink) then the muted "Then -> Now".
-        const change = ctx.showBadge ? ctx.variance(row).varText : "";
-        const pair = `${ctx.fmt(row.thenValue, row)} → ${ctx.fmt(row.nowValue, row)}`;
-        const changeW = change ? ctx.measure(change, ctx.badge.size, ctx.badge.family, ctx.badge.weight) : 0;
-        const pairSize = Math.max(8, ctx.then.size);
-        const pairW = ctx.measure(pair, pairSize, ctx.then.family, "600");
+        // Header line, right side: change text (badge font, direction ink) then the Then -> Now pair
+        // (Then and Now fonts). Fit order when the line is too long: the category name truncates
+        // first (down to nameMin), then the pair drops, then the change text itself is fitted (the
+        // second component of "Both" goes, then it is ellipsized). The aria-label and tooltip keep
+        // the full values.
+        const avail = ctx.width - MARGIN.left - MARGIN.right;
         const nameMin = Math.min(ctx.width * 0.3, 90);
-        let showPair = true;
-        let rightW = changeW + (change ? 8 : 0) + pairW;
-        if (ctx.width - MARGIN.left - MARGIN.right - rightW - 12 < nameMin) {
+        const nameGap = 12;
+        const fullChange = ctx.showBadge ? ctx.variance(row).varText : "";
+        const thenText = ctx.fmt(row.thenValue, row);
+        const nowText = ctx.fmt(row.nowValue, row);
+        const sep = " → ";
+        const pairSize = Math.max(8, ctx.then.size);
+        const w = (t: string, st: TextStyle, size = st.size): number => ctx.measure(t, size, st.family, st.weight);
+        const pairW = w(thenText, ctx.then, pairSize) + w(sep, ctx.val, pairSize) + w(nowText, ctx.val);
+        const changeW = fullChange ? w(fullChange, ctx.badge) : 0;
+        let change = fullChange;
+        let showPair = ctx.showLabels;
+        let rightW = changeW + (change && showPair ? 8 : 0) + (showPair ? pairW : 0);
+        if (showPair && avail - rightW - nameGap < nameMin) {
             showPair = false;
             rightW = changeW;
         }
+        if (change && avail - rightW - nameGap < nameMin) {
+            const allowed = Math.max(0, avail - nameMin - nameGap);
+            change = fitChange(change, allowed, t => w(t, ctx.badge));
+            rightW = change ? w(change, ctx.badge) : 0;
+        }
         const right = ctx.width - MARGIN.right;
-        const nameW = Math.max(0, right - MARGIN.left - rightW - 12);
+        const nameW = Math.max(0, right - MARGIN.left - rightW - (rightW > 0 ? nameGap : 0));
 
         const label = text(g, ctx, row.category, MARGIN.left, nameY, ctx.cat, "start", false, "nvt-cat");
         ctx.fitLabel(label.node(), nameW);
 
-        const rt = text(g, ctx, "", right, nameY, { size: ctx.badge.size, weight: ctx.badge.weight, family: ctx.badge.family, color: col.badgeInk }, "end", true, "nvt-change");
-        if (change) {
-            const t1 = rt.append("tspan").text(change)
-                .attr("font-weight", ctx.badge.weight).attr("fill", ctx.hc.active ? ctx.hc.color : col.badgeInk);
-            mark(t1 as unknown as AnySel);
-        }
-        if (showPair) {
-            const t2 = rt.append("tspan").text(pair)
-                .attr("font-size", pairSize + "px").attr("font-weight", "600")
-                .attr("font-family", ctx.then.family)
-                .attr("fill", ctx.hc.active ? ctx.hc.color : ctx.mutedInk);
-            if (change) t2.attr("dx", 8);
-            mark(t2 as unknown as AnySel);
+        if (change || showPair) {
+            const rt = text(g, ctx, "", right, nameY, { size: ctx.badge.size, weight: ctx.badge.weight, family: ctx.badge.family, color: col.badgeInk }, "end", true, "nvt-change");
+            const span = (value: string, st: TextStyle, fill: string, cls: string, size = st.size): Selection<SVGTSpanElement, unknown, null, undefined> => {
+                const t = rt.append("tspan").text(value)
+                    .attr("font-size", size + "px").attr("font-weight", st.weight).attr("font-family", st.family)
+                    .attr("font-style", st.style).attr("text-decoration", st.decoration)
+                    .attr("fill", ctx.hc.active ? ctx.hc.color : fill);
+                mark(t as unknown as AnySel, cls);
+                return t;
+            };
+            if (change) span(change, ctx.badge, col.badgeInk, "nvt-change-text");
+            if (showPair) {
+                const first = span(thenText, ctx.then, ctx.then.color, "nvt-then-value", pairSize);
+                if (change) first.attr("dx", 8);
+                span(sep, ctx.val, ctx.mutedInk, "nvt-to", pairSize);
+                span(nowText, ctx.val, col.nowInk, "nvt-now-value");
+            }
         }
 
         drawTrack(g, ctx, chartLeft, cy, chartWidth, th);
@@ -721,9 +785,9 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
                 fill = `url(#${id})`;
             }
             mark(g.append("rect") as unknown as AnySel, "nvt-trail")
-                .attr("x", Math.min(thenX, nowX)).attr("y", cy - th / 2)
-                .attr("width", Math.abs(nowX - thenX)).attr("height", th)
-                .attr("rx", th / 2).attr("fill", fill);
+                .attr("x", Math.min(thenX, nowX)).attr("y", cy - bandH / 2)
+                .attr("width", Math.abs(nowX - thenX)).attr("height", bandH)
+                .attr("rx", bandH / 2).attr("fill", fill);
             drawHead(g, ctx, idx, nowX, cy, r, col.dir);
         }
         fadeIn(g, ctx, idx);

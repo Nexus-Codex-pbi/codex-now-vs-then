@@ -7,6 +7,7 @@ Each test prints `PASS Txx` or `FAIL Txx <reason>`; the last line is `N passed, 
 "All modes" means dumbbell, tapered, arrow and trail. Reduced motion is emulated unless a test says otherwise.
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -15,6 +16,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
+import legacy_extra  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -483,10 +485,270 @@ def t14(browser):
     print(f'   arrowheads checked (non-zero rows, 3 themes, 2 viewports): {checked}')
 
 
+# ── helpers for T15-T19 (review findings R1, R2, R3, R5) ─────────────────────────
+ALL_MODES = ['dumbbell', 'tapered', 'arrow', 'trail']
+
+
+def drawn_categories(page):
+    return page.evaluate("Array.from(document.querySelectorAll('.metric-row')).map(g => g.__data__.category)")
+
+
+def has_bad_numbers(dom):
+    return 'Infinity' in dom or 'NaN' in dom
+
+
+def notice_text(page, cls='.nvt-range-notice'):
+    return page.evaluate("c => (document.querySelector(c) || {}).textContent || null", cls)
+
+
+# ── T15 (R1): the range guard validates only the domains actually used ───────────
+def t15(browser):
+    percat = {'axisSettings': {'axisMode': 'perCategory'}}
+    big_pad = {'axisSettings': {'axisMode': 'perCategory', 'perCategoryPadding': 200}}
+    count = 0
+    for mode in ALL_MODES:
+        # finite on unchanged main: every one of these must keep drawing all its rows
+        for name, (rows, objs) in legacy_extra.CASES.items():
+            ctx, page, errors = mount(browser, rows, mode, objects=objs)
+            try:
+                cats = drawn_categories(page)
+                check(cats == [r['category'] for r in rows], f'{mode} {name}: drew {cats}')
+                check(not has_bad_numbers(dom_text(page)), f'{mode} {name}: Infinity/NaN')
+                check(notice_text(page) is None, f'{mode} {name}: unexpected range notice {notice_text(page)!r}')
+                check(STRINGS['Visual_UnsupportedRange_All'] not in dom_text(page), f'{mode} {name}: blanked with the all-values message')
+                check(not errors and failed_count(page) == 0, f'{mode} {name}: page errors')
+                count += 1
+            finally:
+                ctx.close()
+        # independent axes: a row whose OWN domain is unrepresentable (padding 200% on a 1.5e308 span) is
+        # omitted and counted; the other rows still render
+        rows = [{'category': 'Normal', 'now': 20, 'then': 10}, {'category': 'Big', 'now': 1.5e308, 'then': 0}]
+        ctx, page, _ = mount(browser, rows, mode, objects=big_pad)
+        try:
+            cats = drawn_categories(page)
+            check(cats == ['Normal'], f'{mode} per-row omission: drew {cats}')
+            check(notice_text(page) == STRINGS['Visual_UnsupportedRange_Row'].replace('{0}', '1'), f'{mode} per-row notice {notice_text(page)!r}')
+            check(not has_bad_numbers(dom_text(page)), f'{mode} per-row omission: Infinity/NaN')
+        finally:
+            ctx.close()
+        # nothing renderable: only then the all-values message
+        ctx, page, _ = mount(browser, rows[1:], mode, objects=big_pad)
+        try:
+            check(drawn_categories(page) == [], f'{mode} all-unrepresentable drew rows')
+            check(STRINGS['Visual_UnsupportedRange_All'] in dom_text(page), f'{mode} all-unrepresentable: no all-values message')
+        finally:
+            ctx.close()
+        # shared axis: the shared domain itself overflows (finite changes) -> no row renderable
+        rows = [{'category': 'A', 'now': 0.8e308, 'then': -0.8e308}, {'category': 'B', 'now': 1, 'then': 2}]
+        ctx, page, _ = mount(browser, rows, mode)
+        try:
+            check(drawn_categories(page) == [], f'{mode} shared overflow drew rows')
+            check(STRINGS['Visual_UnsupportedRange_All'] in dom_text(page), f'{mode} shared overflow: no all-values message')
+            check(not has_bad_numbers(dom_text(page)), f'{mode} shared overflow: Infinity/NaN')
+        finally:
+            ctx.close()
+    print(f'   finite-on-main fixtures drawn in full: {count}')
+
+
+# ── T16 (R2): settings honoured in every comet style ─────────────────────────────
+STYLE_JS = """sel => { const e = document.querySelector(sel); if (!e) return null;
+    const c = getComputedStyle(e);
+    return {size: c.fontSize, weight: c.fontWeight, style: c.fontStyle, deco: c.textDecorationLine, fill: c.fill, text: e.textContent}; }"""
+COUNT_JS = "sel => document.querySelectorAll(sel).length"
+HEADINGS_JS = "Array.from(document.querySelectorAll('.nvt-col-head')).map(e => e.textContent)"
+
+
+def t16(browser):
+    # 1) Show Now/Then Labels hides the Then and Now VALUE text (and Arrow's Then/Now headings) only
+    for style in COMET:
+        ctx, page, _ = mount(browser, FIX['normal'], style, objects={'labelSettings': {'showLabels': False}})
+        try:
+            for sel in ('.nvt-then-value', '.nvt-now-value', '.nvt-to'):
+                n = page.evaluate(COUNT_JS, sel)
+                check(n == 0, f'{style} showLabels=false still draws {n} x {sel}')
+            if style == 'arrow':
+                heads = page.evaluate(HEADINGS_JS)
+                check(heads == ['CHANGE'], f'arrow showLabels=false headings {heads}')
+                check(page.evaluate(COUNT_JS, '.nvt-pill') == len(FIX['normal']), 'arrow showLabels=false lost the change pills')
+            if style == 'trail':
+                check('+20.0%' in (notice_text(page, '.nvt-change') or ''), 'trail showLabels=false lost the change text')
+        finally:
+            ctx.close()
+        ctx, page, _ = mount(browser, FIX['normal'], style, objects={'labelSettings': {'showLabels': True}})
+        try:
+            for sel in ('.nvt-then-value', '.nvt-now-value'):
+                check(page.evaluate(COUNT_JS, sel) > 0, f'{style} showLabels=true draws no {sel}')
+        finally:
+            ctx.close()
+    # the change heading follows the badge setting only
+    ctx, page, _ = mount(browser, FIX['normal'], 'arrow', objects={'comparisonSettings': {'showVarianceBadge': False}})
+    try:
+        heads = page.evaluate(HEADINGS_JS)
+        check('CHANGE' not in heads and 'THEN' in heads and 'NOW' in heads, f'arrow badge off headings {heads}')
+        check(page.evaluate(COUNT_JS, '.nvt-pill') == 0, 'arrow badge off still draws pills')
+    finally:
+        ctx.close()
+
+    # 2) Then / Now / badge font settings reach the matching text in every style
+    labels = {'labelSettings': {
+        'thenColor': {'solid': {'color': '#aa00ff'}}, 'thenBold': True, 'thenItalic': True, 'thenUnderline': True, 'thenFontSize': 15, 'thenFontFamily': 'Georgia',
+        'valueColor': {'solid': {'color': '#00aa55'}}, 'valueBold': True, 'valueItalic': True, 'valueUnderline': True, 'valueFontSize': 17, 'valueFontFamily': 'Georgia',
+        'badgeItalic': True, 'badgeUnderline': True, 'badgeFontSize': 12, 'badgeBold': True}}
+    for style in COMET:
+        ctx, page, _ = mount(browser, FIX['normal'], style, objects=labels)
+        try:
+            then = page.evaluate(STYLE_JS, '.nvt-then-value')
+            now = page.evaluate(STYLE_JS, '.nvt-now-value')
+            check(then and now, f'{style}: Then/Now value text missing')
+            check((then['size'], then['weight'], then['style'], then['deco'], then['fill']) == ('15px', '700', 'italic', 'underline', 'rgb(170, 0, 255)'), f'{style} Then style {then}')
+            check((now['size'], now['weight'], now['style'], now['deco'], now['fill']) == ('17px', '700', 'italic', 'underline', 'rgb(0, 170, 85)'), f'{style} Now style {now}')
+            if style in ('arrow', 'trail'):
+                sel = '.nvt-pill-text' if style == 'arrow' else '.nvt-change-text'
+                badge = page.evaluate(STYLE_JS, sel)
+                check(badge and (badge['size'], badge['style'], badge['deco']) == ('12px', 'italic', 'underline'), f'{style} badge style {badge}')
+        finally:
+            ctx.close()
+
+    # 3) Tapered has no badge: badge settings must not change its layout
+    heights = {}
+    for label, objects in (('badge8', {'labelSettings': {'badgeFontSize': 8}}), ('badge20', {'labelSettings': {'badgeFontSize': 20}}),
+                           ('nobadge', {'comparisonSettings': {'showVarianceBadge': False}})):
+        ctx, page, _ = mount(browser, FIX['normal'], 'tapered', objects=objects)
+        try:
+            heights[label] = page.evaluate("Number(document.querySelector('svg.now-vs-then-svg').getAttribute('height'))")
+        finally:
+            ctx.close()
+    check(len(set(heights.values())) == 1, f'tapered height depends on badge settings: {heights}')
+
+    # 4) Connector Width: Arrow shaft stroke, Trail band thickness, Tapered tail width (default = current look)
+    def measure(style, width):
+        ctx, page, _ = mount(browser, FIX['normal'], style, objects={'comparisonSettings': {'connectorWidth': width}})
+        try:
+            if style == 'arrow':
+                return page.evaluate("Number(document.querySelector('.nvt-shaft').getAttribute('stroke-width'))")
+            if style == 'trail':
+                return page.evaluate("Number(document.querySelector('.nvt-trail').getAttribute('height'))")
+            return page.evaluate("""() => { const n = document.querySelector('.nvt-tail').getAttribute('d').match(/-?[0-9.]+/g).map(Number);
+                return Math.abs(n[5] - n[3]) / 2; }""")
+        finally:
+            ctx.close()
+    for style, default in (('arrow', 2), ('trail', 6), ('tapered', 5.1)):
+        d, lo, hi, far = measure(style, 3), measure(style, 1), measure(style, 6), measure(style, 400)
+        check(abs(d - default) < 0.01, f'{style} default connector width changed the look: {d} (expected {default})')
+        check(lo < d < hi, f'{style} connector width does not scale: 1 -> {lo}, 3 -> {d}, 6 -> {hi}')
+        check(far <= 20 and far >= hi, f'{style} connector width not clamped sanely: 400 -> {far}')
+    print('   connector width measured on arrow shaft, trail band and tapered tail')
+
+
+# ── T17 (R3): incomplete-data notice, Comet only ─────────────────────────────────
+def cap_constant():
+    m = re.search(r'CATEGORY_CAP\s*=\s*(\d+)', (REPO / 'src' / 'cometStyles.ts').read_text())
+    check(m is not None, 'CATEGORY_CAP constant not found in src/cometStyles.ts')
+    return int(m.group(1))
+
+
+def t17(browser):
+    cap_caps = CAPS['dataViewMappings'][0]['categorical']['categories']['dataReductionAlgorithm']['top']['count']
+    check(cap_constant() == cap_caps, f'CATEGORY_CAP {cap_constant()} != capabilities.json top.count {cap_caps}')
+    want = STRINGS['Visual_IncompleteData']
+    for mode in COMET:
+        ctx, page, _ = mount(browser, FIX['normal'], mode)
+        try:
+            check(notice_text(page, '.nvt-data-notice') is None, f'{mode}: data notice without a reason')
+            h0 = page.evaluate("Number(document.querySelector('svg.now-vs-then-svg').getAttribute('height'))")
+        finally:
+            ctx.close()
+        ctx, page, _ = mount(browser, FIX['normal'], mode, extra={'segment': True})
+        try:
+            check(notice_text(page, '.nvt-data-notice') == want, f'{mode}: segment marker gave notice {notice_text(page, ".nvt-data-notice")!r}')
+            check(not re.search(r'\d', want), 'incomplete-data wording must not carry a count')
+            h1 = page.evaluate("Number(document.querySelector('svg.now-vs-then-svg').getAttribute('height'))")
+            check(h1 == h0, f'{mode}: the notice shifted the chart ({h0} -> {h1})')
+        finally:
+            ctx.close()
+    ctx, page, _ = mount(browser, FIX['normal'], 'dumbbell', extra={'segment': True})
+    try:
+        check(notice_text(page, '.nvt-data-notice') is None, 'dumbbell shows the data notice (legacy must not change)')
+    finally:
+        ctx.close()
+    # the category cap: exactly the cap triggers, one below does not
+    def rows_of(n):
+        # n categories RECEIVED; only the first five carry readings (a row without them is skipped by
+        # parseData), so the cap logic is exercised without drawing 30000 rows
+        return [{'category': f'c{i}', 'now': i % 97 + 5 if i < 5 else None, 'then': i % 89 + 3 if i < 5 else None} for i in range(n)]
+    for n, expect in ((cap_caps, True), (cap_caps - 1, False)):
+        ctx, page, _ = mount(browser, rows_of(n), 'tapered', 'light', 'narrow')
+        try:
+            got = notice_text(page, '.nvt-data-notice') == want
+            check(got == expect, f'{n} categories: notice {got}, expected {expect}')
+        finally:
+            ctx.close()
+
+
+# ── T18 (R5) and T19: text never leaves the viewport ─────────────────────────────
+BBOX_JS = """() => {
+    const root = document.getElementById('host').getBoundingClientRect();
+    const out = [];
+    document.querySelectorAll('svg text').forEach(t => {
+        if (!t.textContent.trim()) return;
+        const r = t.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) return;
+        if (r.left < root.left - 0.5 || r.right > root.right + 0.5 || r.top < root.top - 0.5)
+            out.push({text: t.textContent.slice(0, 60), left: Math.round(r.left * 100) / 100, right: Math.round(r.right * 100) / 100, top: Math.round(r.top * 100) / 100, width: Math.round(r.width * 100) / 100});
+    });
+    return {outside: out, viewportRight: root.right};
+}"""
+R5_ROWS = [{'category': 'Overflow', 'then': 1, 'now': 1e20}, {'category': 'Second category with a long name', 'then': 2, 'now': 3}]
+R5_OBJECTS = {'comparisonSettings': {'varianceFormat': 'both', 'displayUnits': 'none', 'decimalPlaces': 6}, 'labelSettings': {'badgeFontSize': 20}}
+
+
+def t18(browser):
+    ctx, page, errors = mount(browser, R5_ROWS, 'trail', 'light', 'narrow', objects=R5_OBJECTS)
+    try:
+        info = page.evaluate(BBOX_JS)
+        check(not info['outside'], f'R5 trail text outside the viewport: {info["outside"][:2]}')
+        label = page.evaluate("document.querySelector('.metric-row').getAttribute('aria-label')")
+        check('Change' in label and '1e+22' in label, f'R5 full change value missing from aria-label: {label!r}')
+        check(not errors, f'R5 page errors {errors}')
+    finally:
+        ctx.close()
+
+
+def t19(browser):
+    cases = 0
+    fixtures = ['normal', 'sort', 'downgood', 'bands', 'negequal', 'longlabels', 'shortmove']
+    for style in COMET:
+        for fx in fixtures:
+            for theme in ('light', 'dark', 'hc'):
+                for vp in ('narrow', 'wide'):
+                    ctx, page, _ = mount(browser, FIX[fx], style, theme, vp)
+                    try:
+                        info = page.evaluate(BBOX_JS)
+                        check(not info['outside'], f'{style} {fx} {theme} {vp}: text outside viewport {info["outside"][:2]}')
+                        cases += 1
+                    finally:
+                        ctx.close()
+        # stress: Both format, long numbers, maximum badge font, narrow widths
+        for objects in (R5_OBJECTS,
+                        {'comparisonSettings': {'varianceFormat': 'both', 'valueFormat': 'currency', 'displayUnits': 'none', 'decimalPlaces': 6}, 'labelSettings': {'badgeFontSize': 20, 'valueFontSize': 24, 'thenFontSize': 24, 'categoryFontSize': 30}},
+                        {'comparisonSettings': {'varianceFormat': 'absolute', 'displayUnits': 'none', 'decimalPlaces': 6}, 'labelSettings': {'badgeFontSize': 20}}):
+            for vp in ('narrow', 'wide'):
+                ctx, page, _ = mount(browser, R5_ROWS, style, 'light', vp, objects=objects)
+                try:
+                    info = page.evaluate(BBOX_JS)
+                    check(not info['outside'], f'{style} stress {vp}: text outside viewport {info["outside"][:2]}')
+                    cases += 1
+                finally:
+                    ctx.close()
+    print(f'   text boxes checked inside the viewport over {cases} comet cases')
+
+
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
          ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12),
-         ('T13', 'trail gridlines never touch text', t13), ('T14', 'arrow heads legible, tip at Now', t14)]
+         ('T13', 'trail gridlines never touch text', t13), ('T14', 'arrow heads legible, tip at Now', t14),
+         ('T15', 'R1 range guard validates only the used domains', t15), ('T16', 'R2 settings honoured in comet', t16),
+         ('T17', 'R3 incomplete-data notice', t17), ('T18', 'R5 trail change text fits', t18), ('T19', 'text inside the viewport, all comet cases', t19)]
 
 
 def main():
@@ -496,7 +758,10 @@ def main():
     passed = failed = 0
     with sync_playwright() as runner:
         browser = runner.chromium.launch(executable_path=render.CHROME, headless=True, args=['--no-sandbox'])
+        only = set(filter(None, os.environ.get('NVT_ONLY', '').split(',')))
         for tid, name, fn in TESTS:
+            if only and tid not in only:
+                continue
             try:
                 fn(browser)
                 print(f'PASS {tid} {name}')
