@@ -853,6 +853,36 @@ def t23(browser):
     check(explicit == default_dom, 'comet with no cometStyle does not render as Tapered')
     check('nvt-tail' in explicit, 'tapered render carries no tapered tail (test would be vacuous)')
 
+# ── T24 (Fix F): Arrow column headings never touch or overlap, whatever the custom Then/Now labels ──
+F_ROWS = [{'category': 'Online', 'then': 58, 'now': 91}, {'category': 'Retail', 'then': 64, 'now': 52}, {'category': 'Wholesale', 'then': 30, 'now': 77}]
+HEAD_JS = """() => Array.from(document.querySelectorAll('.nvt-col-head')).map(e => {
+    const b = e.getBBox(); return {t: e.textContent, l: b.x, r: b.x + b.width}; })"""
+
+
+def t24(browser):
+    cases = [('short custom, bold', 'DEC 25', 'MAR 26', {'endpointLabelBold': True}),
+             ('long custom', 'Last financial year', 'This financial year', {}),
+             ('long custom, bold, max heading font', 'Last financial year', 'This financial year', {'endpointLabelBold': True, 'endpointLabelFontSize': 24}),
+             ('short custom, max heading font', 'DEC 25', 'MAR 26', {'endpointLabelFontSize': 24})]
+    sizes = [('533x300', {'width': 533, 'height': 300}, 'narrow'), ('narrow', {}, 'narrow'), ('wide', {}, 'wide')]
+    shown = 0
+    for name, then, now, extra_labels in cases:
+        for sz_name, extra, vp in sizes:
+            labels = dict({'thenLabel': then, 'nowLabel': now}, **extra_labels)
+            ctx, page, _ = mount(browser, F_ROWS, 'arrow', 'dark', vp, objects={'labelSettings': labels}, extra=extra)
+            try:
+                heads = sorted(page.evaluate(HEAD_JS), key=lambda h: h['l'])
+                for a, b in zip(heads, heads[1:]):
+                    check(b['l'] - a['r'] >= 4, f'{name} @ {sz_name}: headings {a["t"]!r} and {b["t"]!r} gap {b["l"] - a["r"]:.1f}px (boxes {heads})')
+                if len(heads) >= 3:
+                    shown += 1
+                    label_boxes = [h['t'] for h in heads]
+                    check(any(t.startswith(then.upper()[:3]) for t in label_boxes) and any(t.startswith(now.upper()[:3]) for t in label_boxes), f'{name} @ {sz_name}: a heading vanished {label_boxes}')
+            finally:
+                ctx.close()
+    check(shown >= 6, f'only {shown} cases showed all three headings (test would be vacuous)')
+    print(f'   arrow custom-label cases with all three headings: {shown}')
+
 
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
@@ -862,7 +892,8 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T17', 'R3 incomplete-data notice', t17), ('T18', 'R5 trail change text fits', t18), ('T19', 'text inside the viewport, all comet cases', t19),
          ('T20', 'HC trail Then tick vs grid ticks', t20), ('T21', 'trail change ink against the card surface', t21),
          ('T22', 'Fix C change text keeps its unit or an ellipsis', t22),
-         ('T23', 'Percentage Change tooltip label, Tapered default', t23)]
+         ('T23', 'Percentage Change tooltip label, Tapered default', t23),
+         ('T24', 'Fix F arrow headings never overlap', t24)]
 
 
 def main():

@@ -548,14 +548,25 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
     const headerH = arrowHeaderHeight(ctx);
     const gap = 12;
 
-    const thenW = Math.ceil(widestValue(ctx, row => ctx.fmt(row.thenValue, row), ctx.then));
-    const nowW = Math.ceil(widestValue(ctx, row => ctx.fmt(row.nowValue, row), ctx.val));
+    // Column headings: each value column is at least as wide as its heading (own font, letter-spacing
+    // included), capped so a very long custom label is ellipsized instead of taking the plot.
+    const headStyle = { size: Math.max(6, ctx.endpointFontSize), weight: ctx.endpointBold ? "700" : "600", family: CAPTION_FAMILY };
+    const headCap = Math.ceil(ctx.width * 0.2);
+    const headW = (label: string): number => headerH > 0
+        ? Math.min(headCap, Math.ceil(ctx.measure(label, headStyle.size, headStyle.family, headStyle.weight) + label.length * 0.08 * headStyle.size))
+        : 0;
+    const thenHead = ctx.thenLabel.toUpperCase();
+    const nowHead = ctx.nowLabel.toUpperCase();
+    const thenW = Math.max(Math.ceil(widestValue(ctx, row => ctx.fmt(row.thenValue, row), ctx.then)), headW(thenHead));
+    const nowW = Math.max(Math.ceil(widestValue(ctx, row => ctx.fmt(row.nowValue, row), ctx.val)), headW(nowHead));
     const pillH = ctx.badge.size + 8;
     const pillWidths = ctx.showBadge ? rows.map(row => {
         const v = ctx.variance(row).varText;
         return Math.max(40, Math.ceil(ctx.measure(v, ctx.badge.size, ctx.badge.family, ctx.badge.weight)) + 18);
     }) : [];
-    const pillW = ctx.showBadge ? Math.max(...pillWidths) : 0;
+    const pillBodyW = ctx.showBadge ? Math.max(...pillWidths) : 0;
+    // The pill column may be wider than the pill (a wide CHANGE heading); the pill is centred in it.
+    const pillW = ctx.showBadge ? Math.max(pillBodyW, headW("CHANGE")) : 0;
 
     // Columns present, joined by gaps: the pill follows the badge setting; the Then and Now
     // value columns follow Show Now/Then Labels.
@@ -592,14 +603,15 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
     const xRange: [number, number] = [edge, chartWidth - edge];
 
     if (headerH > 0) {
-        const hs = { size: Math.max(6, ctx.endpointFontSize), weight: ctx.endpointBold ? "700" : "600", family: CAPTION_FAMILY, color: ctx.endpointInk ?? ctx.mutedInk };
+        const hs = { ...headStyle, color: ctx.endpointInk ?? ctx.mutedInk };
         const hy = MARGIN.top + headerH / 2;
-        const header = (label: string, cx: number, cls: string): void => {
-            text(ctx.svg, ctx, label, cx, hy, hs, "middle", false, cls).attr("letter-spacing", "0.08em");
+        const header = (label: string, cx: number, colW: number, cls: string): void => {
+            const t = text(ctx.svg, ctx, label, cx, hy, hs, "middle", false, cls).attr("letter-spacing", "0.08em");
+            ctx.fitLabel(t.node(), colW);
         };
-        if (showThen) header(ctx.thenLabel.toUpperCase(), thenCx, "nvt-col-head");
-        if (ctx.showLabels) header(ctx.nowLabel.toUpperCase(), nowCx, "nvt-col-head");
-        if (ctx.showBadge) header("CHANGE", pillX + pillW / 2, "nvt-col-head");
+        if (showThen) header(thenHead, thenCx, thenW, "nvt-col-head");
+        if (ctx.showLabels) header(nowHead, nowCx, nowW, "nvt-col-head");
+        if (ctx.showBadge) header("CHANGE", pillX + pillW / 2, pillW, "nvt-col-head");
     }
     const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge);
 
@@ -650,7 +662,7 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
         if (ctx.showBadge) {
             const w = pillW;
             mark(g.append("rect") as unknown as AnySel, "nvt-pill")
-                .attr("x", pillX).attr("y", cy - pillH / 2).attr("width", w).attr("height", pillH).attr("rx", pillH / 2)
+                .attr("x", pillX + (w - pillBodyW) / 2).attr("y", cy - pillH / 2).attr("width", pillBodyW).attr("height", pillH).attr("rx", pillH / 2)
                 .attr("fill", ctx.hc.active ? ctx.hc.background : col.badgeDir)
                 .attr("fill-opacity", ctx.hc.active ? 1 : 0.14)
                 .attr("stroke", ctx.hc.active ? ctx.hc.color : col.badgeDir)
