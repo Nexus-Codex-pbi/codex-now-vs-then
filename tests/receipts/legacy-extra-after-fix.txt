@@ -1,0 +1,4 @@
+LEGACY-EXTRA absent: 10/10 identical to main
+LEGACY-EXTRA dumbbell: 10/10 identical to main
+LEGACY-EXTRA bogus: 10/10 identical to main
+exit=0

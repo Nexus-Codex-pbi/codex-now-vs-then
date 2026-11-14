@@ -14,5 +14,13 @@ PASS T12 negative control: constant identity
 PASS T13 trail gridlines never touch text
    arrowheads checked (non-zero rows, 3 themes, 2 viewports): 108
 PASS T14 arrow heads legible, tip at Now
-11 passed, 0 failed
+   finite-on-main fixtures drawn in full: 20
+PASS T15 R1 range guard validates only the used domains
+   connector width measured on arrow shaft, trail band and tapered tail
+PASS T16 R2 settings honoured in comet
+PASS T17 R3 incomplete-data notice
+PASS T18 R5 trail change text fits
+   text boxes checked inside the viewport over 144 comet cases
+PASS T19 text inside the viewport, all comet cases
+16 passed, 0 failed
 exit=0

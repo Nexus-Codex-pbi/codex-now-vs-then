@@ -1,5 +1,5 @@
 {
- "passed": 11,
+ "passed": 16,
  "failed": 0,
  "tests": [
   {
@@ -55,6 +55,31 @@
   {
    "test": "T14",
    "name": "arrow heads legible, tip at Now",
+   "result": "PASS"
+  },
+  {
+   "test": "T15",
+   "name": "R1 range guard validates only the used domains",
+   "result": "PASS"
+  },
+  {
+   "test": "T16",
+   "name": "R2 settings honoured in comet",
+   "result": "PASS"
+  },
+  {
+   "test": "T17",
+   "name": "R3 incomplete-data notice",
+   "result": "PASS"
+  },
+  {
+   "test": "T18",
+   "name": "R5 trail change text fits",
+   "result": "PASS"
+  },
+  {
+   "test": "T19",
+   "name": "text inside the viewport, all comet cases",
    "result": "PASS"
   }
  ]
