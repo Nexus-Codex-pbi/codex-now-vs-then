@@ -8,7 +8,7 @@ PACKAGE_CHECK shipped sha256 after:  9701c0104753babecaea08f85f6b601b6823e0744d8
 PACKAGE_CHECK dist/ identical to its pre-package backup
 PACKAGE_CHECK   entry: package.json 700
 PACKAGE_CHECK   entry: resources/ 0
-PACKAGE_CHECK   entry: resources/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.pbiviz.json 161885
+PACKAGE_CHECK   entry: resources/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.pbiviz.json 164558
 PACKAGE_CHECK present: markStyle (lines matching: 1)
 PACKAGE_CHECK present: cometStyle (lines matching: 1)
 PACKAGE_CHECK present: nvt-c (lines matching: 1)
@@ -17,8 +17,8 @@ PACKAGE_CHECK absent: comet_tests (files containing it: 0)
 PACKAGE_CHECK absent: fixtures.json (files containing it: 0)
 PACKAGE_CHECK absent: .claude (files containing it: 0)
 PACKAGE_CHECK harness sentinel occurrences in the package json: 0
-PACKAGE_CHECK package bytes: comet branch=49170, unchanged main=42472, shipped file=42467
-PACKAGE_CHECK comet minus main: 6698 bytes
+PACKAGE_CHECK package bytes: comet branch=50031, unchanged main=42472, shipped file=42467
+PACKAGE_CHECK comet minus main: 7559 bytes
 PACKAGE_CHECK git tracked files clean
 PACKAGE_CHECK ALL OK
 EXIT=0
