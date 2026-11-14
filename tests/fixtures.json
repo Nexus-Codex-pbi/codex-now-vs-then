@@ -371,5 +371,17 @@
    "now": 410,
    "then": 560
   }
+ ],
+ "r5-change-text": [
+  {
+   "category": "Overflow",
+   "then": 1,
+   "now": 1e+20
+  },
+  {
+   "category": "Second category with a long name",
+   "then": 2,
+   "now": 3
+  }
  ]
 }
