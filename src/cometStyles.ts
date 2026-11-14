@@ -259,7 +259,7 @@ function bindRowInteractions(ctx: CometContext, row: CometRow, y: number, rowH: 
             { displayName: "Category", value: rowRef.category },
             { displayName: ctx.nowLabel, value: fmt(rowRef.nowValue) },
             { displayName: ctx.thenLabel, value: fmt(rowRef.thenValue) },
-            { displayName: "Change", value: rowRef.changePct === null
+            { displayName: "Percentage Change", value: rowRef.changePct === null
                 ? "—"
                 : (rowRef.change >= 0 ? "+" : "") + rowRef.changePct.toFixed(1) + "%" }
         ];

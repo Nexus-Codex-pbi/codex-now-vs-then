@@ -124,7 +124,7 @@ def t05(browser):
             check(label is not None and label.endswith('Change —'), f'{mode} overflow-pct aria {label!r}')
             tip = page.evaluate("""() => { const g = Array.from(document.querySelectorAll('.metric-row')).find(g => g.__data__.category === 'Tiny base');
                 g.dispatchEvent(new MouseEvent('mousemove', {bubbles: true, clientX: 5, clientY: 5}));
-                const t = NVT.instances.host.receipts.tooltipShows; return t[t.length - 1].items.find(i => i[0] === 'Change')[1]; }""")
+                const t = NVT.instances.host.receipts.tooltipShows; return t[t.length - 1].items.find(i => i[0] === 'Percentage Change')[1]; }""")
             check(tip == '—', f'{mode} overflow-pct tooltip {tip!r}')
         finally:
             ctx.close()
@@ -828,6 +828,31 @@ def t22(browser):
     check(shapes['whole'] > 0, f'sweep never reached the whole case {shapes}')
     print(f'   change text shapes over the width sweep: {shapes}')
 
+# ── T23 (Fix E): the tooltip row that carries the percentage is "Percentage Change" in every mode;
+#    and the Comet default style is Tapered ─────────────────────────────────────────────────────────
+def t23(browser):
+    for mode in MODES:
+        ctx, page, _ = mount(browser, FIX['normal'], mode)
+        try:
+            names = page.evaluate("""() => { const g = document.querySelector('.metric-row');
+                g.dispatchEvent(new MouseEvent('mousemove', {bubbles: true, clientX: 5, clientY: 5}));
+                const t = NVT.instances.host.receipts.tooltipShows; return t[t.length - 1].items.map(i => i[0]); }""")
+            check('Percentage Change' in names and 'Change' not in names, f'{mode}: tooltip row names {names}')
+        finally:
+            ctx.close()
+    # Tapered stays the default Comet style: comet with no style chosen renders as the explicit tapered style
+    ctx, page, _ = mount(browser, FIX['normal'], 'tapered')
+    explicit = dom_text(page)
+    ctx.close()
+    ctx, page, _ = mount(browser, FIX['normal'], 'dumbbell', objects={'comparisonSettings': {'markStyle': 'comet'}})
+    try:
+        page.evaluate("NVT.settle()")
+        default_dom = dom_text(page)
+    finally:
+        ctx.close()
+    check(explicit == default_dom, 'comet with no cometStyle does not render as Tapered')
+    check('nvt-tail' in explicit, 'tapered render carries no tapered tail (test would be vacuous)')
+
 
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
@@ -836,7 +861,8 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T15', 'R1 range guard validates only the used domains', t15), ('T16', 'R2 settings honoured in comet', t16),
          ('T17', 'R3 incomplete-data notice', t17), ('T18', 'R5 trail change text fits', t18), ('T19', 'text inside the viewport, all comet cases', t19),
          ('T20', 'HC trail Then tick vs grid ticks', t20), ('T21', 'trail change ink against the card surface', t21),
-         ('T22', 'Fix C change text keeps its unit or an ellipsis', t22)]
+         ('T22', 'Fix C change text keeps its unit or an ellipsis', t22),
+         ('T23', 'Percentage Change tooltip label, Tapered default', t23)]
 
 
 def main():

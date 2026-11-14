@@ -1394,7 +1394,7 @@ export class Visual implements IVisual {
                     { displayName: "Category", value: rowRef.category },
                     { displayName: nowLabelText, value: fmtRowVal(rowRef.nowValue, rowRef) },
                     { displayName: thenLabelText, value: fmtRowVal(rowRef.thenValue, rowRef) },
-                    { displayName: "Change", value: rowRef.changePct === null
+                    { displayName: "Percentage Change", value: rowRef.changePct === null
                         ? NO_VALUE
                         : (rowRef.change >= 0 ? "+" : "") + rowRef.changePct.toFixed(1) + "%" }
                 ];
