@@ -15,26 +15,26 @@
           <stop offset="0%" stop-color="#939393">
           <stop offset="55%" stop-color="#595959">
           <stop offset="100%" stop-color="#282828">
-      <text class="nvt-comet nvt-col-head" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="600" letter-spacing="0.08em" text-anchor="middle" x="881" y="20.5">
+      <text class="nvt-comet nvt-col-head" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="600" letter-spacing="0.08em" text-anchor="middle" x="880" y="20.5">
         "THEN"
       <text class="nvt-comet nvt-col-head" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="600" letter-spacing="0.08em" text-anchor="middle" x="920" y="20.5">
         "NOW"
       <text class="nvt-comet nvt-col-head" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="9px" font-weight="600" letter-spacing="0.08em" text-anchor="middle" x="977" y="20.5">
         "CHANGE"
-      <line class="nvt-comet axis-gridline" opacity="0.7" stroke="rgba(124,58,237,.16)" stroke-width="1" x1="132.9" x2="132.9" y1="29" y2="239">
-      <line class="nvt-comet axis-gridline" opacity="0.7" stroke="rgba(124,58,237,.16)" stroke-width="1" x1="279.83" x2="279.83" y1="29" y2="239">
-      <line class="nvt-comet axis-gridline" opacity="0.7" stroke="rgba(124,58,237,.16)" stroke-width="1" x1="426.77" x2="426.77" y1="29" y2="239">
-      <line class="nvt-comet axis-gridline" opacity="0.7" stroke="rgba(124,58,237,.16)" stroke-width="1" x1="573.7" x2="573.7" y1="29" y2="239">
-      <line class="nvt-comet axis-gridline" opacity="0.7" stroke="rgba(124,58,237,.16)" stroke-width="1" x1="720.64" x2="720.64" y1="29" y2="239">
+      <line class="nvt-comet axis-gridline" opacity="0.7" stroke="rgba(124,58,237,.16)" stroke-width="1" x1="132.76" x2="132.76" y1="29" y2="239">
+      <line class="nvt-comet axis-gridline" opacity="0.7" stroke="rgba(124,58,237,.16)" stroke-width="1" x1="279.31" x2="279.31" y1="29" y2="239">
+      <line class="nvt-comet axis-gridline" opacity="0.7" stroke="rgba(124,58,237,.16)" stroke-width="1" x1="425.86" x2="425.86" y1="29" y2="239">
+      <line class="nvt-comet axis-gridline" opacity="0.7" stroke="rgba(124,58,237,.16)" stroke-width="1" x1="572.41" x2="572.41" y1="29" y2="239">
+      <line class="nvt-comet axis-gridline" opacity="0.7" stroke="rgba(124,58,237,.16)" stroke-width="1" x1="718.97" x2="718.97" y1="29" y2="239">
       <g aria-label="Delta; Then -60; Now -40; Change +33.3%" class="metric-row nvt-comet" role="button" style="color: rgb(26, 26, 26);" tabindex="0" transform="translate(0, 29)">
         <rect class="nvt-comet" fill="transparent" height="35" style="cursor: pointer;" width="1024" x="0" y="0">
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#1a1a1a" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="17.5">
           "Delta"
-        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="785" x="71" y="15.5">
-        <circle class="nvt-comet nvt-then" cx="132.9" cy="17.5" fill="#ffffff" r="4" stroke="#595959" stroke-width="1.75">
-        <line class="nvt-comet nvt-shaft" stroke="#1f8a3b" stroke-linecap="round" stroke-width="2" x1="132.9" x2="274.83" y1="17.5" y2="17.5">
-        <path class="nvt-comet nvt-arrowhead" d="M279.83 17.5L272.83 13L272.83 22Z" fill="#1f8a3b" stroke="none" stroke-width="0.75">
-        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="881" y="17.5">
+        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="783" x="71" y="15.5">
+        <circle class="nvt-comet nvt-then" cx="132.76" cy="17.5" fill="#ffffff" r="4" stroke="#595959" stroke-width="1.75">
+        <line class="nvt-comet nvt-shaft" stroke="#1f8a3b" stroke-linecap="round" stroke-width="2" x1="132.76" x2="274.31" y1="17.5" y2="17.5">
+        <path class="nvt-comet nvt-arrowhead" d="M279.31 17.5L272.31 13L272.31 22Z" fill="#1f8a3b" stroke="none" stroke-width="0.75">
+        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="880" y="17.5">
           "-60.0"
         <text class="nvt-comet nvt-now-value" dominant-baseline="central" fill="#333333" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="920" y="17.5">
           "-40.0"
@@ -45,11 +45,11 @@
         <rect class="nvt-comet" fill="transparent" height="35" style="cursor: pointer;" width="1024" x="0" y="0">
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#1a1a1a" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="17.5">
           "Cash"
-        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="785" x="71" y="15.5">
-        <circle class="nvt-comet nvt-then" cx="573.7" cy="17.5" fill="#ffffff" r="4" stroke="#595959" stroke-width="1.75">
-        <line class="nvt-comet nvt-shaft" stroke="#c81d6b" stroke-linecap="round" stroke-width="2" x1="573.7" x2="505.23" y1="17.5" y2="17.5">
-        <path class="nvt-comet nvt-arrowhead" d="M500.23 17.5L507.23 13L507.23 22Z" fill="#c81d6b" stroke="none" stroke-width="0.75">
-        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="881" y="17.5">
+        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="783" x="71" y="15.5">
+        <circle class="nvt-comet nvt-then" cx="572.41" cy="17.5" fill="#ffffff" r="4" stroke="#595959" stroke-width="1.75">
+        <line class="nvt-comet nvt-shaft" stroke="#c81d6b" stroke-linecap="round" stroke-width="2" x1="572.41" x2="504.14" y1="17.5" y2="17.5">
+        <path class="nvt-comet nvt-arrowhead" d="M499.14 17.5L506.14 13L506.14 22Z" fill="#c81d6b" stroke="none" stroke-width="0.75">
+        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="880" y="17.5">
           "0.0"
         <text class="nvt-comet nvt-now-value" dominant-baseline="central" fill="#333333" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="920" y="17.5">
           "-10.0"
@@ -60,10 +60,10 @@
         <rect class="nvt-comet" fill="transparent" height="35" style="cursor: pointer;" width="1024" x="0" y="0">
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#1a1a1a" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="17.5">
           "Zero"
-        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="785" x="71" y="15.5">
-        <circle class="nvt-comet nvt-then" cx="573.7" cy="17.5" fill="#ffffff" r="8.5" stroke="#595959" stroke-width="1.75">
-        <circle class="nvt-comet nvt-head" cx="573.7" cy="17.5" fill="url(#nvt-c1-head-2)" r="6" stroke="#ffffff" stroke-width="1.5" style="filter: none;">
-        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="881" y="17.5">
+        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="783" x="71" y="15.5">
+        <circle class="nvt-comet nvt-then" cx="572.41" cy="17.5" fill="#ffffff" r="8.5" stroke="#595959" stroke-width="1.75">
+        <circle class="nvt-comet nvt-head" cx="572.41" cy="17.5" fill="url(#nvt-c1-head-2)" r="6" stroke="#ffffff" stroke-width="1.5" style="filter: none;">
+        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="880" y="17.5">
           "0.0"
         <text class="nvt-comet nvt-now-value" dominant-baseline="central" fill="#333333" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="920" y="17.5">
           "0.0"
@@ -74,10 +74,10 @@
         <rect class="nvt-comet" fill="transparent" height="35" style="cursor: pointer;" width="1024" x="0" y="0">
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#1a1a1a" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="17.5">
           "Flat A"
-        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="785" x="71" y="15.5">
-        <circle class="nvt-comet nvt-then" cx="390.03" cy="17.5" fill="#ffffff" r="8.5" stroke="#595959" stroke-width="1.75">
-        <circle class="nvt-comet nvt-head" cx="390.03" cy="17.5" fill="url(#nvt-c1-head-3)" r="6" stroke="#ffffff" stroke-width="1.5" style="filter: none;">
-        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="881" y="17.5">
+        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="783" x="71" y="15.5">
+        <circle class="nvt-comet nvt-then" cx="389.22" cy="17.5" fill="#ffffff" r="8.5" stroke="#595959" stroke-width="1.75">
+        <circle class="nvt-comet nvt-head" cx="389.22" cy="17.5" fill="url(#nvt-c1-head-3)" r="6" stroke="#ffffff" stroke-width="1.5" style="filter: none;">
+        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="880" y="17.5">
           "-25.0"
         <text class="nvt-comet nvt-now-value" dominant-baseline="central" fill="#333333" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="920" y="17.5">
           "-25.0"
@@ -88,10 +88,10 @@
         <rect class="nvt-comet" fill="transparent" height="35" style="cursor: pointer;" width="1024" x="0" y="0">
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#1a1a1a" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="17.5">
           "Flat B"
-        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="785" x="71" y="15.5">
-        <circle class="nvt-comet nvt-then" cx="683.9" cy="17.5" fill="#ffffff" r="8.5" stroke="#595959" stroke-width="1.75">
-        <circle class="nvt-comet nvt-head" cx="683.9" cy="17.5" fill="url(#nvt-c1-head-4)" r="6" stroke="#ffffff" stroke-width="1.5" style="filter: none;">
-        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="881" y="17.5">
+        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="783" x="71" y="15.5">
+        <circle class="nvt-comet nvt-then" cx="682.33" cy="17.5" fill="#ffffff" r="8.5" stroke="#595959" stroke-width="1.75">
+        <circle class="nvt-comet nvt-head" cx="682.33" cy="17.5" fill="url(#nvt-c1-head-4)" r="6" stroke="#ffffff" stroke-width="1.5" style="filter: none;">
+        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="880" y="17.5">
           "15.0"
         <text class="nvt-comet nvt-now-value" dominant-baseline="central" fill="#333333" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="920" y="17.5">
           "15.0"
@@ -102,26 +102,26 @@
         <rect class="nvt-comet" fill="transparent" height="35" style="cursor: pointer;" width="1024" x="0" y="0">
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#1a1a1a" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="17.5">
           "Swing"
-        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="785" x="71" y="15.5">
-        <circle class="nvt-comet nvt-then" cx="353.3" cy="17.5" fill="#ffffff" r="4" stroke="#595959" stroke-width="1.75">
-        <line class="nvt-comet nvt-shaft" stroke="#1f8a3b" stroke-linecap="round" stroke-width="2" x1="353.3" x2="789.1" y1="17.5" y2="17.5">
-        <path class="nvt-comet nvt-arrowhead" d="M794.1 17.5L787.1 13L787.1 22Z" fill="#1f8a3b" stroke="none" stroke-width="0.75">
-        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="881" y="17.5">
+        <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="783" x="71" y="15.5">
+        <circle class="nvt-comet nvt-then" cx="352.59" cy="17.5" fill="#ffffff" r="4" stroke="#595959" stroke-width="1.75">
+        <line class="nvt-comet nvt-shaft" stroke="#1f8a3b" stroke-linecap="round" stroke-width="2" x1="352.59" x2="787.24" y1="17.5" y2="17.5">
+        <path class="nvt-comet nvt-arrowhead" d="M792.24 17.5L785.24 13L785.24 22Z" fill="#1f8a3b" stroke="none" stroke-width="0.75">
+        <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="880" y="17.5">
           "-30.0"
         <text class="nvt-comet nvt-now-value" dominant-baseline="central" fill="#333333" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="920" y="17.5">
           "30.0"
         <rect class="nvt-comet nvt-pill" fill="#1f8a3b" fill-opacity="0.14" height="19" rx="9.5" stroke="#1f8a3b" stroke-opacity="0.6" stroke-width="1" width="62" x="946" y="8">
         <text class="nvt-comet nvt-pill-text" dominant-baseline="central" fill="#000000" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="middle" text-decoration="none" x="977" y="17.5">
           "+200.0%"
-      <text class="nvt-comet axis-tick-label" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="132.9" y="251">
+      <text class="nvt-comet axis-tick-label" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="132.76" y="251">
         "-60.0"
-      <text class="nvt-comet axis-tick-label" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="279.83" y="251">
+      <text class="nvt-comet axis-tick-label" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="279.31" y="251">
         "-40.0"
-      <text class="nvt-comet axis-tick-label" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="426.77" y="251">
+      <text class="nvt-comet axis-tick-label" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="425.86" y="251">
         "-20.0"
-      <text class="nvt-comet axis-tick-label" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="573.7" y="251">
+      <text class="nvt-comet axis-tick-label" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="572.41" y="251">
         "0.0"
-      <text class="nvt-comet axis-tick-label" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="720.64" y="251">
+      <text class="nvt-comet axis-tick-label" dominant-baseline="central" fill="#595959" font-family="Segoe UI, Tahoma, Geneva, Verdana, sans-serif" font-size="10.5px" font-weight="600" style="font-feature-settings: "tnum";" text-anchor="middle" x="718.97" y="251">
         "20.0"
     <div class="codex-card-signature codex-card-signature-tl" style="position: absolute; pointer-events: none; background: none; border-width: 4px medium medium 4px; border-style: solid none none solid; border-color: rgb(3, 132, 163) currentcolor currentcolor rgb(3, 132, 163); border-image: none; width: 52px; height: 52px; opacity: 1; filter: none; border-radius: 10px 0px 0px; top: 0px; left: 0px;">
     <div class="codex-card-signature codex-card-signature-br" style="position: absolute; pointer-events: none; background: none; border-width: medium 4px 4px medium; border-style: none solid solid none; border-color: currentcolor rgb(3, 132, 163) rgb(3, 132, 163) currentcolor; border-image: none; width: 52px; height: 52px; opacity: 1; filter: none; border-radius: 0px 0px 10px; right: 0px; bottom: 0px;">

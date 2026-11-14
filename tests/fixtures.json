@@ -383,5 +383,22 @@
    "then": 2,
    "now": 3
   }
+ ],
+ "custom-labels": [
+  {
+   "category": "Online",
+   "then": 58,
+   "now": 91
+  },
+  {
+   "category": "Retail",
+   "then": 64,
+   "now": 52
+  },
+  {
+   "category": "Wholesale",
+   "then": 30,
+   "now": 77
+  }
  ]
 }
