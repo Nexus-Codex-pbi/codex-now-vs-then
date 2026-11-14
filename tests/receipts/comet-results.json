@@ -1,0 +1,51 @@
+{
+ "passed": 9,
+ "failed": 0,
+ "tests": [
+  {
+   "test": "T04",
+   "name": "1180.2.4 battery, all modes",
+   "result": "PASS"
+  },
+  {
+   "test": "T05",
+   "name": "overflow, all modes",
+   "result": "PASS"
+  },
+  {
+   "test": "T06",
+   "name": "comet geometry",
+   "result": "PASS"
+  },
+  {
+   "test": "T07",
+   "name": "cross-mode identity",
+   "result": "PASS"
+  },
+  {
+   "test": "T08",
+   "name": "events",
+   "result": "PASS"
+  },
+  {
+   "test": "T09",
+   "name": "gradient ids + high contrast",
+   "result": "PASS"
+  },
+  {
+   "test": "T10",
+   "name": "formatting model",
+   "result": "PASS"
+  },
+  {
+   "test": "T11",
+   "name": "cleanup and motion",
+   "result": "PASS"
+  },
+  {
+   "test": "T12",
+   "name": "negative control: constant identity",
+   "result": "PASS"
+  }
+ ]
+}

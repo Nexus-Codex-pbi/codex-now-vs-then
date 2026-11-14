@@ -1,0 +1,14 @@
+PASS T04 1180.2.4 battery, all modes
+   overflow-row: before Infinity=True NaN=True -> after Infinity=False NaN=False
+   overflow-pct: before Infinity=True NaN=False -> after Infinity=False NaN=False
+   overflow-span: before Infinity=False NaN=True -> after Infinity=False NaN=False
+PASS T05 overflow, all modes
+PASS T06 comet geometry
+PASS T07 cross-mode identity
+PASS T08 events
+PASS T09 gradient ids + high contrast
+PASS T10 formatting model
+PASS T11 cleanup and motion
+PASS T12 negative control: constant identity
+9 passed, 0 failed
+exit=0

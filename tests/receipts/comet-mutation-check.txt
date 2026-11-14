@@ -1,0 +1,11 @@
+== MUTATION tail-from-left-edge
+FAIL T06 comet geometry: tapered/negequal/Delta: tail starts at 71 not Then ring 137.44827586206898
+8 passed, 1 failed
+== MUTATION aria-label-differs
+FAIL T05 overflow, all modes: tapered overflow-pct aria 'Tiny base; Then 0.0; Now 10.0B; Change: —'
+FAIL T07 cross-mode identity: tapered/sort: aria differ from dumbbell
+7 passed, 2 failed
+== MUTATION equal-row-draws-arrow
+FAIL T06 comet geometry: arrow/negequal/Zero: equal row draws a tail/shaft/arrowhead/trail
+8 passed, 1 failed
+src clean after mutations

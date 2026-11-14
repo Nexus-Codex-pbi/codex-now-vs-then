@@ -80,8 +80,8 @@ const NVT_HARNESS_SENTINEL = "NVT_HARNESS_SENTINEL_9f3c";
             locale: 'en-US', allowInteractions: true,
             createSelectionIdBuilder: makeBuilder,
             createSelectionManager: () => selection,
-            // The mock localisation returns the KEY, so tests can assert on the key.
-            createLocalizationManager: () => ({ getDisplayName: key => key }),
+            // The mock localisation returns the KEY unless config.strings supplies the real resjson text.
+            createLocalizationManager: () => ({ getDisplayName: key => (config.strings && config.strings[key] !== undefined) ? config.strings[key] : key }),
             tooltipService: {
                 show: args => receipts.tooltipShows.push({
                     items: (args.dataItems || []).map(d => [d.displayName, d.value]),

@@ -71,7 +71,7 @@ def make_page(browser, width, height, bundle):
     return context, page, errors
 
 
-def render_case(browser, bundle, name, rows, theme, vp, overlay, out_dir, fullheight=False, png=True):
+def render_case(browser, bundle, name, rows, theme, vp, overlay, out_dir, fullheight=False, png=True, dom_out=True):
     width, height = VIEWPORTS[vp]
     config = deep_merge({'width': width, 'height': height, 'rows': rows, 'objects': overlay or {}}, THEMES[theme])
     context, page, errors = make_page(browser, width, height, bundle)
@@ -88,8 +88,9 @@ def render_case(browser, bundle, name, rows, theme, vp, overlay, out_dir, fullhe
         dom = page.evaluate('nvtSerialize()')
         receipts = page.evaluate('({failed: NVT.instances.host.receipts.failed, started: NVT.instances.host.receipts.started, finished: NVT.instances.host.receipts.finished})')
         result.update({'renderingFailed': len(receipts['failed']), 'failedDetail': receipts['failed'], 'started': receipts['started'], 'finished': receipts['finished']})
-        (out_dir / 'dom').mkdir(parents=True, exist_ok=True)
-        (out_dir / 'dom' / f'{name}.txt').write_text(dom)
+        if dom_out:
+            (out_dir / 'dom').mkdir(parents=True, exist_ok=True)
+            (out_dir / 'dom' / f'{name}.txt').write_text(dom)
         result['domSha256'] = sha(dom.encode())
         if png:
             (out_dir / 'png').mkdir(parents=True, exist_ok=True)
@@ -112,6 +113,7 @@ def main():
     ap.add_argument('--fixtures', default='')
     ap.add_argument('--fullheight', action='store_true')
     ap.add_argument('--no-png', action='store_true')
+    ap.add_argument('--no-dom', action='store_true')
     args = ap.parse_args()
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -127,7 +129,7 @@ def main():
     with sync_playwright() as runner:
         browser = runner.chromium.launch(executable_path=CHROME, headless=True, args=['--no-sandbox'])
         for name, fx, theme, vp in cases:
-            r = render_case(browser, bundle, name, fixtures[fx], theme, vp, overlay, out_dir, args.fullheight, not args.no_png)
+            r = render_case(browser, bundle, name, fixtures[fx], theme, vp, overlay, out_dir, args.fullheight, not args.no_png, not args.no_dom)
             results.append(r)
         browser.close()
     (out_dir / 'results.json').write_text(json.dumps(results, indent=1))

@@ -1,0 +1,4 @@
+CONTROL absent: 30/30 identical (png compared: True)
+CONTROL dumbbell: 30/30 identical (png compared: True)
+CONTROL bogus: 30/30 identical (png compared: True)
+exit=0
