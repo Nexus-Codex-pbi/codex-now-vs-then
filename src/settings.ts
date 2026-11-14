@@ -128,9 +128,38 @@ class ComparisonSettingsCard extends FormattingSettingsCard {
         value: { displayName: "Auto (by format)", value: "default" }
     });
 
+    // Comet mode (additive): markStyle picks the legacy dumbbell or the new Comet
+    // drawing; cometStyle picks which Comet style and is shown only in Comet mode.
+    // Both enumerations are permanent (production GUID locks the schema). An absent or
+    // unknown persisted value resolves to dumbbell / tapered (see cometStyles.ts).
+    markStyle = new formattingSettings.ItemDropdown({
+        name: "markStyle",
+        displayName: "Mode",
+        description: "Draw each category as a dumbbell or as a Comet",
+        items: [
+            { displayName: "Dumbbell", value: "dumbbell" },
+            { displayName: "Comet", value: "comet" }
+        ],
+        value: { displayName: "Dumbbell", value: "dumbbell" }
+    });
+
+    cometStyle = new formattingSettings.ItemDropdown({
+        name: "cometStyle",
+        displayName: "Style",
+        description: "How the Comet is drawn",
+        items: [
+            { displayName: "Tapered Comet", value: "tapered" },
+            { displayName: "Arrow with Change Pill", value: "arrow" },
+            { displayName: "Fading Trail, Stacked", value: "trail" }
+        ],
+        value: { displayName: "Tapered Comet", value: "tapered" }
+    });
+
     name: string = "comparisonSettings";
     displayName: string = "Comparison";
     slices: Array<FormattingSettingsSlice> = [
+        this.markStyle,
+        this.cometStyle,
         this.positiveColor,
         this.negativeColor,
         this.neutralColor,

@@ -216,6 +216,40 @@
               }
             ]
           }
+        },
+        "markStyle": {
+          "displayName": "Mode",
+          "type": {
+            "enumeration": [
+              {
+                "displayName": "Dumbbell",
+                "value": "dumbbell"
+              },
+              {
+                "displayName": "Comet",
+                "value": "comet"
+              }
+            ]
+          }
+        },
+        "cometStyle": {
+          "displayName": "Style",
+          "type": {
+            "enumeration": [
+              {
+                "displayName": "Tapered Comet",
+                "value": "tapered"
+              },
+              {
+                "displayName": "Arrow with Change Pill",
+                "value": "arrow"
+              },
+              {
+                "displayName": "Fading Trail, Stacked",
+                "value": "trail"
+              }
+            ]
+          }
         }
       },
       "displayName": "Comparison Settings"

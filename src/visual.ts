@@ -23,6 +23,7 @@ import DataView = powerbi.DataView;
 
 import { VisualFormattingSettingsModel, alignSelfFor, textAlignFor } from "./settings";
 import { formatValue, clamp } from "./utils";
+import { resolveMarkStyle } from "./cometStyles";
 
 import { dataViewWildcard } from "powerbi-visuals-utils-dataviewutils";
 import { ColorHelper } from "powerbi-visuals-utils-colorutils";
@@ -255,6 +256,14 @@ export class Visual implements IVisual {
             this.formattingSettings = this.formattingSettingsService.populateFormattingSettingsModel(
                 VisualFormattingSettingsModel, dataView
             );
+            // Comet mode: a persisted enum value the visual never declared populates the slice as
+            // undefined (formattingmodel getPropertyValue), so reset it to the first item before
+            // anything reads `.value.value`. Visibility follows the resolved mode only; nothing is
+            // persisted, so a hidden Style value survives a mode round trip.
+            const cometCard = this.formattingSettings.comparisonCard;
+            if (!cometCard.markStyle.value) cometCard.markStyle.value = cometCard.markStyle.items[0];
+            if (!cometCard.cometStyle.value) cometCard.cometStyle.value = cometCard.cometStyle.items[0];
+            cometCard.cometStyle.visible = resolveMarkStyle(cometCard.markStyle) === "comet";
 
             const width = Math.max(0, options.viewport.width);
             const height = Math.max(0, options.viewport.height);
