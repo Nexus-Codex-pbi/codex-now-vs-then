@@ -719,9 +719,10 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
         const thenText = ctx.fmt(row.thenValue, row);
         const nowText = ctx.fmt(row.nowValue, row);
         const sep = " → ";
+        const sepStyle: TextStyle = { ...ctx.val, weight: "400" };
         const pairSize = Math.max(8, ctx.then.size);
         const w = (t: string, st: TextStyle, size = st.size): number => ctx.measure(t, size, st.family, st.weight);
-        const pairW = w(thenText, ctx.then, pairSize) + w(sep, ctx.val, pairSize) + w(nowText, ctx.val);
+        const pairW = w(thenText, ctx.then, pairSize) + w(sep, sepStyle, pairSize) + w(nowText, ctx.val);
         const changeW = fullChange ? w(fullChange, ctx.badge) : 0;
         let change = fullChange;
         let showPair = ctx.showLabels;
@@ -755,7 +756,7 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
             if (showPair) {
                 const first = span(thenText, ctx.then, ctx.then.color, "nvt-then-value", pairSize);
                 if (change) first.attr("dx", 8);
-                span(sep, ctx.val, ctx.mutedInk, "nvt-to", pairSize);
+                span(sep, sepStyle, ctx.mutedInk, "nvt-to", pairSize);
                 span(nowText, ctx.val, col.nowInk, "nvt-now-value");
             }
         }
