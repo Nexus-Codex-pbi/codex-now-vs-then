@@ -792,6 +792,42 @@ def t21(browser):
     check(pink in trail, f'trail change text never takes the colour that reads on the card: {sorted(set(trail))}')
     check(pink not in arrow, f'arrow pill text must keep the pill-tint ink: {sorted(set(arrow))}')
 
+# ── T22 (Fix C): a change value with a unit shows whole or ends in an ellipsis; Both loses its second part first ──
+def t22(browser):
+    rows = [{'category': 'A', 'then': 0, 'now': 1e10}, {'category': 'Second', 'then': 2, 'now': 3}, {'category': 'Third', 'then': 5, 'now': 4}]
+    shapes = {'whole': 0, 'ellipsis': 0, 'first-part': 0, 'hidden': 0}
+    for fmt in ('absolute', 'both'):
+        objects = {'comparisonSettings': {'valueFormat': 'percent', 'varianceFormat': fmt, 'displayUnits': 'none', 'decimalPlaces': 6},
+                   'labelSettings': {'badgeFontSize': 20}}
+        for width in range(220, 521, 20):
+            ctx, page, _ = mount(browser, rows, 'trail', 'light', 'narrow', objects=objects, extra={'width': width})
+            try:
+                got = page.evaluate("""() => Array.from(document.querySelectorAll('.metric-row')).map(g => ({
+                    aria: g.getAttribute('aria-label'),
+                    text: (g.querySelector('.nvt-change-text') || {}).textContent || ''}))""")
+            finally:
+                ctx.close()
+            for row in got:
+                full = row['aria'].split('Change ', 1)[1]
+                text = row['text']
+                if text == '':
+                    shapes['hidden'] += 1
+                    continue
+                first = full.split(' ')[0] if fmt == 'both' else None
+                if text == full:
+                    shapes['whole'] += 1
+                elif text.endswith('\u2026'):
+                    shapes['ellipsis'] += 1
+                    check(full.startswith(text[:-1]), f'{fmt} w{width}: ellipsized {text!r} is not a prefix of {full!r}')
+                elif first is not None and text == first:
+                    shapes['first-part'] += 1
+                else:
+                    check(False, f'{fmt} w{width}: {text!r} is a shortened form of {full!r} with no ellipsis')
+    check(shapes['ellipsis'] > 0, f'sweep never reached the ellipsis case {shapes}')
+    check(shapes['first-part'] > 0, f'sweep never reached the Both first-part case {shapes}')
+    check(shapes['whole'] > 0, f'sweep never reached the whole case {shapes}')
+    print(f'   change text shapes over the width sweep: {shapes}')
+
 
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
@@ -799,7 +835,8 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T13', 'trail gridlines never touch text', t13), ('T14', 'arrow heads legible, tip at Now', t14),
          ('T15', 'R1 range guard validates only the used domains', t15), ('T16', 'R2 settings honoured in comet', t16),
          ('T17', 'R3 incomplete-data notice', t17), ('T18', 'R5 trail change text fits', t18), ('T19', 'text inside the viewport, all comet cases', t19),
-         ('T20', 'HC trail Then tick vs grid ticks', t20), ('T21', 'trail change ink against the card surface', t21)]
+         ('T20', 'HC trail Then tick vs grid ticks', t20), ('T21', 'trail change ink against the card surface', t21),
+         ('T22', 'Fix C change text keeps its unit or an ellipsis', t22)]
 
 
 def main():

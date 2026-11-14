@@ -1012,7 +1012,7 @@ export class Visual implements IVisual {
         return formatValue(value, units, decimals);
     }
 
-    private formatVariance(row: MetricRow): { varText: string; arrow: string; noBaselineOnly: boolean } {
+    private formatVariance(row: MetricRow): { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean } {
         const format = String(this.formattingSettings.comparisonCard.varianceFormat.value?.value || "percent");
         const noBaselineOnly = row.changePct === null && format === "percent";
         const parts: string[] = [];
@@ -1025,6 +1025,7 @@ export class Visual implements IVisual {
         }
         return {
             varText: parts.join(" "),
+            parts,
             arrow: noBaselineOnly ? "" : row.change > 0 ? "\u25B2" : row.change < 0 ? "\u25BC" : "",
             noBaselineOnly
         };

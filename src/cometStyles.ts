@@ -142,7 +142,7 @@ export interface CometContext {
     /** Row scale for a range; row = null gives the shared scale. */
     scaleFor: (row: CometRow | null, range: [number, number]) => Scale;
     fmt: (value: number, row: CometRow) => string;
-    variance: (row: CometRow) => { varText: string; arrow: string; noBaselineOnly: boolean };
+    variance: (row: CometRow) => { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean };
     measure: (text: string, size: number, family: string, weight: string) => number;
     fitLabel: (node: SVGTextElement, width: number) => void;
     glow: (hex: string) => string;
@@ -668,12 +668,15 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
 
 // ── C: fading trail, stacked ────────────────────────────────────────────────────
 
-/** Fit the change text into `allowed` px: "Both" loses its second component first, then it is ellipsized. */
-function fitChange(full: string, allowed: number, width: (t: string) => number): string {
+/** Fit the change text into `allowed` px. Only the "Both" format (two parts) loses its second part, and
+ *  it loses it first; a single value (Percentage or Absolute, unit included) shows whole or ends in an
+ *  ellipsis, never shortened without a mark. The parts come from the variance format, not from spaces. */
+function fitChange(parts: string[], allowed: number, width: (t: string) => number): string {
+    const full = parts.join(" ");
     if (width(full) <= allowed) return full;
-    const first = full.split(" ")[0];
-    if (width(first) <= allowed) return first;
-    let t = first;
+    const base = parts.length > 1 ? parts[0] : full;
+    if (width(base) <= allowed) return base;
+    let t = base;
     while (t.length > 1 && width(t + "…") > allowed) t = t.slice(0, -1);
     return width(t + "…") <= allowed ? t + "…" : "";
 }
@@ -720,7 +723,8 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
         const avail = ctx.width - MARGIN.left - MARGIN.right;
         const nameMin = Math.min(ctx.width * 0.3, 90);
         const nameGap = 12;
-        const fullChange = ctx.showBadge ? ctx.variance(row).varText : "";
+        const changeParts = ctx.showBadge ? ctx.variance(row).parts : [];
+        const fullChange = changeParts.join(" ");
         const thenText = ctx.fmt(row.thenValue, row);
         const nowText = ctx.fmt(row.nowValue, row);
         const sep = " → ";
@@ -738,7 +742,7 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
         }
         if (change && avail - rightW - nameGap < nameMin) {
             const allowed = Math.max(0, avail - nameMin - nameGap);
-            change = fitChange(change, allowed, t => w(t, ctx.badge));
+            change = fitChange(changeParts, allowed, t => w(t, ctx.badge));
             rightW = change ? w(change, ctx.badge) : 0;
         }
         const right = ctx.width - MARGIN.right;
