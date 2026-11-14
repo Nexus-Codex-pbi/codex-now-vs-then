@@ -3,7 +3,7 @@
   "gate": "package_check",
   "command": "bash tests/package_check.sh",
   "exit": 0,
-  "summary": "PACKAGE_CHECK ALL OK; sha256 restored 9701c010...4781; comet 49031 B vs main 42472 B (+6559)",
+  "summary": "PACKAGE_CHECK ALL OK after the rendering fixes (re-run); sha256 restored",
   "receipt": "tests/receipts/package-check.txt"
  },
  {
@@ -61,5 +61,12 @@
   "exit": 0,
   "summary": "absent, dumbbell, bogus: 30/30 identical each",
   "receipt": "tests/receipts/control-final.txt"
+ },
+ {
+  "gate": "after_fixes_batch",
+  "command": "control.sh; comet_tests.py; overlap_check.py; tsc --noEmit; eslint .",
+  "exit": 0,
+  "summary": "control 30/30 x3; 11 passed, 0 failed; 108 cases, 0 with problems; tsc exit 0; eslint exit 0",
+  "receipt": "tests/receipts/*after-fixes*.txt"
  }
 ]
