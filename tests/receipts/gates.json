@@ -1,0 +1,65 @@
+[
+ {
+  "gate": "package_check",
+  "command": "bash tests/package_check.sh",
+  "exit": 0,
+  "summary": "PACKAGE_CHECK ALL OK; sha256 restored 9701c010...4781; comet 49031 B vs main 42472 B (+6559)",
+  "receipt": "tests/receipts/package-check.txt"
+ },
+ {
+  "gate": "eslint",
+  "command": "npx eslint .",
+  "exit": 0,
+  "summary": "no output, exit=0",
+  "receipt": "tests/receipts/gate-eslint.txt"
+ },
+ {
+  "gate": "npm_audit",
+  "command": "npm audit",
+  "exit": 1,
+  "summary": "10 vulnerabilities (9 moderate, 1 high) - UNMET (dev-only, needs lockfile change; nothing changed)",
+  "receipt": "tests/receipts/gate-audit.txt"
+ },
+ {
+  "gate": "npm_audit_omit_dev",
+  "command": "npm audit --omit=dev",
+  "exit": 0,
+  "summary": "found 0 vulnerabilities",
+  "receipt": "tests/receipts/gate-audit-omit-dev.txt"
+ },
+ {
+  "gate": "preflight",
+  "command": "python3 ../scripts/preflight-cert-invariants.py",
+  "exit": 0,
+  "summary": "All 16 clean against 5 known findings. (pbiNowVsThen: ADVISORY version bump 1.1.0.30)",
+  "receipt": "tests/receipts/gate-preflight.txt"
+ },
+ {
+  "gate": "unsafe_api_grep_added_src_lines",
+  "command": "git diff main -U0 -- src | grep added | grep -cE <forbidden>",
+  "exit": 0,
+  "summary": "0 matches",
+  "receipt": ""
+ },
+ {
+  "gate": "protected_files_diff_bytes",
+  "command": "git diff main -- src/shared package.json package-lock.json pbiviz.json | wc -c",
+  "exit": 0,
+  "summary": "0",
+  "receipt": ""
+ },
+ {
+  "gate": "relative_escape_grep",
+  "command": "grep -rn '../../' src style tsconfig.json",
+  "exit": 1,
+  "summary": "no matches (grep exit 1)",
+  "receipt": ""
+ },
+ {
+  "gate": "control_final",
+  "command": "bash tests/control.sh",
+  "exit": 0,
+  "summary": "absent, dumbbell, bogus: 30/30 identical each",
+  "receipt": "tests/receipts/control-final.txt"
+ }
+]
