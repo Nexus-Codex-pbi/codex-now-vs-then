@@ -3,11 +3,36 @@
     <div class="now-vs-then-title" style="display: none;">
     <svg class="now-vs-then-svg" height="348" width="1024">
       <defs>
-      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="79.94" x2="79.94" y1="12" y2="330">
-      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="269.44" x2="269.44" y1="12" y2="330">
-      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="458.94" x2="458.94" y1="12" y2="330">
-      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="648.44" x2="648.44" y1="12" y2="330">
-      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="837.94" x2="837.94" y1="12" y2="330">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="79.94" x2="79.94" y1="35" y2="47">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="79.94" x2="79.94" y1="88" y2="100">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="79.94" x2="79.94" y1="141" y2="153">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="79.94" x2="79.94" y1="194" y2="206">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="79.94" x2="79.94" y1="247" y2="259">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="79.94" x2="79.94" y1="300" y2="312">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="269.44" x2="269.44" y1="35" y2="47">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="269.44" x2="269.44" y1="88" y2="100">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="269.44" x2="269.44" y1="141" y2="153">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="269.44" x2="269.44" y1="194" y2="206">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="269.44" x2="269.44" y1="247" y2="259">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="269.44" x2="269.44" y1="300" y2="312">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="458.94" x2="458.94" y1="35" y2="47">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="458.94" x2="458.94" y1="88" y2="100">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="458.94" x2="458.94" y1="141" y2="153">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="458.94" x2="458.94" y1="194" y2="206">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="458.94" x2="458.94" y1="247" y2="259">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="458.94" x2="458.94" y1="300" y2="312">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="648.44" x2="648.44" y1="35" y2="47">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="648.44" x2="648.44" y1="88" y2="100">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="648.44" x2="648.44" y1="141" y2="153">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="648.44" x2="648.44" y1="194" y2="206">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="648.44" x2="648.44" y1="247" y2="259">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="648.44" x2="648.44" y1="300" y2="312">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="837.94" x2="837.94" y1="35" y2="47">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="837.94" x2="837.94" y1="88" y2="100">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="837.94" x2="837.94" y1="141" y2="153">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="837.94" x2="837.94" y1="194" y2="206">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="837.94" x2="837.94" y1="247" y2="259">
+      <line class="nvt-comet axis-gridline" opacity="1" stroke="#ffffff" stroke-width="1" x1="837.94" x2="837.94" y1="300" y2="312">
       <g aria-label="Revenue; Then 800; Now 900; Change +12.5%" class="metric-row nvt-comet" role="button" style="color: rgb(255, 255, 255);" tabindex="0" transform="translate(0, 12)">
         <rect class="nvt-comet" fill="transparent" height="53" style="cursor: pointer;" width="1024" x="0" y="0">
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="8.5">

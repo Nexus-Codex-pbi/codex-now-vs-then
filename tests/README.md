@@ -12,7 +12,7 @@ Prerequisites already on the machine: Node, the global `powerbi-visuals-tools` (
 node tests/build.cjs                      # bundle the current source (not a typecheck: run `npx tsc --noEmit -p tsconfig.json` too)
 bash tests/control.sh                     # THE CONTROL: legacy baseline vs markStyle absent / dumbbell / bogus
 bash tests/mutation_check.sh              # can the baseline fail? two source mutations that must change 30/30 cases
-python3 tests/comet_tests.py              # Comet behaviour tests T04-T12
+python3 tests/comet_tests.py              # Comet behaviour tests T04-T14
 bash tests/package_check.sh               # pbiviz package, package contents, shipped artefact restored
 ```
 

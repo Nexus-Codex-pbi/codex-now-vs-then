@@ -80,8 +80,8 @@
           "West"
         <rect class="nvt-comet nvt-track" fill="#1c1c3a" height="4" opacity="1" rx="2" width="844" x="73" y="15.5">
         <path class="nvt-comet nvt-tail" d="M138.97 17.5L149.35 12.4L149.35 22.6Z" fill="#8aff2b" fill-opacity="0.55">
-        <circle class="nvt-comet nvt-then" cx="138.97" cy="17.5" fill="#07071a" r="4" stroke="#8f8f98" stroke-width="1.75">
         <circle class="nvt-comet nvt-head" cx="149.35" cy="17.5" fill="url(#nvt-c1-head-3)" r="6" stroke="#ffffff" stroke-width="1.5" style="filter: drop-shadow(color-mix(in srgb, rgb(138, 255, 43) 55%, transparent) 0px 0px 6px);">
+        <circle class="nvt-comet nvt-then" cx="138.97" cy="17.5" fill="none" r="4" stroke="#8f8f98" stroke-width="1.75">
         <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#8f8f98" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="end" text-decoration="none" x="957" y="17.5">
           "60.0"
         <text class="nvt-comet nvt-to" dominant-baseline="central" fill="#8f8f98" font-family="Segoe UI, sans-serif" font-size="12px" font-weight="400" text-anchor="middle" x="967" y="17.5">

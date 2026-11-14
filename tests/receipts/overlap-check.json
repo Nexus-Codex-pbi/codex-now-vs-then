@@ -509,252 +509,252 @@
   {
    "case": "trail__normal__light__narrow",
    "rows": 6,
-   "cometNodes": 71,
+   "cometNodes": 101,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__normal__light__wide",
    "rows": 6,
-   "cometNodes": 71,
+   "cometNodes": 101,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__normal__dark__narrow",
    "rows": 6,
-   "cometNodes": 71,
+   "cometNodes": 101,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__normal__dark__wide",
    "rows": 6,
-   "cometNodes": 71,
+   "cometNodes": 101,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__normal__hc__wide",
    "rows": 6,
-   "cometNodes": 71,
+   "cometNodes": 101,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__normal__hc__narrow",
    "rows": 6,
-   "cometNodes": 71,
+   "cometNodes": 101,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__sort__light__narrow",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__sort__light__wide",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__sort__dark__narrow",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__sort__dark__wide",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__sort__hc__wide",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__sort__hc__narrow",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__downgood__light__narrow",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__downgood__light__wide",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__downgood__dark__narrow",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__downgood__dark__wide",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__downgood__hc__wide",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__downgood__hc__narrow",
    "rows": 6,
-   "cometNodes": 69,
+   "cometNodes": 94,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__bands__light__narrow",
    "rows": 6,
-   "cometNodes": 89,
+   "cometNodes": 124,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__bands__light__wide",
    "rows": 6,
-   "cometNodes": 89,
+   "cometNodes": 124,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__bands__dark__narrow",
    "rows": 6,
-   "cometNodes": 89,
+   "cometNodes": 124,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__bands__dark__wide",
    "rows": 6,
-   "cometNodes": 89,
+   "cometNodes": 124,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__bands__hc__wide",
    "rows": 6,
-   "cometNodes": 89,
+   "cometNodes": 124,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__bands__hc__narrow",
    "rows": 6,
-   "cometNodes": 89,
+   "cometNodes": 124,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__negequal__light__narrow",
    "rows": 6,
-   "cometNodes": 67,
+   "cometNodes": 92,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__negequal__light__wide",
    "rows": 6,
-   "cometNodes": 67,
+   "cometNodes": 92,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__negequal__dark__narrow",
    "rows": 6,
-   "cometNodes": 67,
+   "cometNodes": 92,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__negequal__dark__wide",
    "rows": 6,
-   "cometNodes": 67,
+   "cometNodes": 92,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__negequal__hc__wide",
    "rows": 6,
-   "cometNodes": 67,
+   "cometNodes": 92,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__negequal__hc__narrow",
    "rows": 6,
-   "cometNodes": 67,
+   "cometNodes": 92,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__longlabels__light__narrow",
    "rows": 5,
-   "cometNodes": 65,
+   "cometNodes": 97,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__longlabels__light__wide",
    "rows": 5,
-   "cometNodes": 65,
+   "cometNodes": 97,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__longlabels__dark__narrow",
    "rows": 5,
-   "cometNodes": 65,
+   "cometNodes": 97,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__longlabels__dark__wide",
    "rows": 5,
-   "cometNodes": 65,
+   "cometNodes": 97,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__longlabels__hc__wide",
    "rows": 5,
-   "cometNodes": 65,
+   "cometNodes": 97,
    "problems": [],
    "pageErrors": []
   },
   {
    "case": "trail__longlabels__hc__narrow",
    "rows": 5,
-   "cometNodes": 65,
+   "cometNodes": 97,
    "problems": [],
    "pageErrors": []
   }

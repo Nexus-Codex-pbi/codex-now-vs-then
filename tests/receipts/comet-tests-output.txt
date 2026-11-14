@@ -10,5 +10,9 @@ PASS T09 gradient ids + high contrast
 PASS T10 formatting model
 PASS T11 cleanup and motion
 PASS T12 negative control: constant identity
-9 passed, 0 failed
+   trail gridline ticks checked against all text boxes: 816
+PASS T13 trail gridlines never touch text
+   arrowheads checked (non-zero rows, 3 themes, 2 viewports): 108
+PASS T14 arrow heads legible, tip at Now
+11 passed, 0 failed
 exit=0

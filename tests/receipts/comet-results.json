@@ -1,5 +1,5 @@
 {
- "passed": 9,
+ "passed": 11,
  "failed": 0,
  "tests": [
   {
@@ -45,6 +45,16 @@
   {
    "test": "T12",
    "name": "negative control: constant identity",
+   "result": "PASS"
+  },
+  {
+   "test": "T13",
+   "name": "trail gridlines never touch text",
+   "result": "PASS"
+  },
+  {
+   "test": "T14",
+   "name": "arrow heads legible, tip at Now",
    "result": "PASS"
   }
  ]

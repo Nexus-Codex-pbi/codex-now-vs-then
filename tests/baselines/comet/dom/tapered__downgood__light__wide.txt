@@ -66,8 +66,8 @@
           "Defects"
         <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="830" x="87" y="15.5">
         <path class="nvt-comet nvt-tail" d="M166.19 17.5L175.65 12.4L175.65 22.6Z" fill="#c81d6b" fill-opacity="0.55">
-        <circle class="nvt-comet nvt-then" cx="166.19" cy="17.5" fill="#ffffff" r="4" stroke="#595959" stroke-width="1.75">
         <circle class="nvt-comet nvt-head" cx="175.65" cy="17.5" fill="url(#nvt-c1-head-2)" r="6" stroke="#ffffff" stroke-width="1.5" style="filter: none;">
+        <circle class="nvt-comet nvt-then" cx="166.19" cy="17.5" fill="none" r="4" stroke="#595959" stroke-width="1.75">
         <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="end" text-decoration="none" x="957" y="17.5">
           "30.0"
         <text class="nvt-comet nvt-to" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="12px" font-weight="400" text-anchor="middle" x="967" y="17.5">
@@ -94,8 +94,8 @@
           "Returns"
         <rect class="nvt-comet nvt-track" fill="#e2e4ef" height="4" opacity="1" rx="2" width="830" x="87" y="15.5">
         <path class="nvt-comet nvt-tail" d="M158.31 17.5L152 12.4L152 22.6Z" fill="#1f8a3b" fill-opacity="0.55">
-        <circle class="nvt-comet nvt-then" cx="158.31" cy="17.5" fill="#ffffff" r="4" stroke="#595959" stroke-width="1.75">
         <circle class="nvt-comet nvt-head" cx="152" cy="17.5" fill="url(#nvt-c1-head-4)" r="6" stroke="#ffffff" stroke-width="1.5" style="filter: none;">
+        <circle class="nvt-comet nvt-then" cx="158.31" cy="17.5" fill="none" r="4" stroke="#595959" stroke-width="1.75">
         <text class="nvt-comet nvt-then-value" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" style="font-feature-settings: "tnum";" text-anchor="end" text-decoration="none" x="957" y="17.5">
           "20.0"
         <text class="nvt-comet nvt-to" dominant-baseline="central" fill="#595959" font-family="Segoe UI, sans-serif" font-size="12px" font-weight="400" text-anchor="middle" x="967" y="17.5">
