@@ -743,12 +743,63 @@ def t19(browser):
     print(f'   text boxes checked inside the viewport over {cases} comet cases')
 
 
+# ── T20: high-contrast Trail, the Then tick is distinguishable from the grid ticks ─
+def t20(browser):
+    for vp in ('narrow', 'wide'):
+        ctx, page, _ = mount(browser, FIX['normal'], 'trail', 'hc', vp)
+        try:
+            info = page.evaluate("""() => {
+                const h = e => Math.abs(Number(e.getAttribute('y2')) - Number(e.getAttribute('y1')));
+                const grid = Array.from(document.querySelectorAll('.axis-gridline'));
+                const thens = Array.from(document.querySelectorAll('line.nvt-then'));
+                return {gridW: Math.max(...grid.map(e => Number(e.getAttribute('stroke-width')))), gridH: Math.max(...grid.map(h)),
+                        gridOpacity: Math.max(...grid.map(e => Number(e.getAttribute('opacity')))),
+                        thenW: Math.min(...thens.map(e => Number(e.getAttribute('stroke-width')))), thenH: Math.min(...thens.map(h)),
+                        trackH: Number(document.querySelector('.nvt-track').getAttribute('height')), n: grid.length, m: thens.length}; }""")
+            check(info['n'] > 0 and info['m'] > 0, f'hc trail {vp}: no grid or Then ticks found {info}')
+            check(info['thenW'] > info['gridW'], f'hc trail {vp}: Then tick not wider than grid ticks {info}')
+            check(info['thenH'] > info['gridH'], f'hc trail {vp}: Then tick not taller than grid ticks {info}')
+            check(info['gridH'] <= info['trackH'] + 0.01 and info['gridOpacity'] <= 0.5, f'hc trail {vp}: grid ticks exceed the track height or 0.5 opacity {info}')
+        finally:
+            ctx.close()
+    # light and dark keep the established ticks
+    for theme in ('light', 'dark'):
+        ctx, page, _ = mount(browser, FIX['normal'], 'trail', theme, 'wide')
+        try:
+            w = page.evaluate("Number(document.querySelector('line.nvt-then').getAttribute('stroke-width'))")
+            check(w == 1.5, f'{theme} trail Then tick changed: {w}')
+        finally:
+            ctx.close()
+
+
+# ── T21: Trail change text is inked against the card surface, not the badge tint ──
+# On a #f0f0f0 card the default negative colour (200, 29, 107) reads on the card but not on the 12% tint of
+# itself, so the two surfaces give different inks: Trail (text on the card) keeps the colour, Arrow (text on
+# the pill) goes dark. Found by sweeping card colours; on white the two agree.
+def t21(browser):
+    bg = {'pageBackground': '#f0f0f0'}
+    ctx, page, _ = mount(browser, FIX['normal'], 'trail', 'light', 'wide', extra=bg)
+    try:
+        trail = page.evaluate("Array.from(document.querySelectorAll('.nvt-change-text')).map(e => getComputedStyle(e).fill)")
+    finally:
+        ctx.close()
+    ctx, page, _ = mount(browser, FIX['normal'], 'arrow', 'light', 'wide', extra=bg)
+    try:
+        arrow = page.evaluate("Array.from(document.querySelectorAll('.nvt-pill-text')).map(e => getComputedStyle(e).fill)")
+    finally:
+        ctx.close()
+    pink = 'rgb(200, 29, 107)'
+    check(pink in trail, f'trail change text never takes the colour that reads on the card: {sorted(set(trail))}')
+    check(pink not in arrow, f'arrow pill text must keep the pill-tint ink: {sorted(set(arrow))}')
+
+
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
          ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12),
          ('T13', 'trail gridlines never touch text', t13), ('T14', 'arrow heads legible, tip at Now', t14),
          ('T15', 'R1 range guard validates only the used domains', t15), ('T16', 'R2 settings honoured in comet', t16),
-         ('T17', 'R3 incomplete-data notice', t17), ('T18', 'R5 trail change text fits', t18), ('T19', 'text inside the viewport, all comet cases', t19)]
+         ('T17', 'R3 incomplete-data notice', t17), ('T18', 'R5 trail change text fits', t18), ('T19', 'text inside the viewport, all comet cases', t19),
+         ('T20', 'HC trail Then tick vs grid ticks', t20), ('T21', 'trail change ink against the card surface', t21)]
 
 
 def main():

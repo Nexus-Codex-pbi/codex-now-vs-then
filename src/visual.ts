@@ -843,17 +843,23 @@ export class Visual implements IVisual {
             const badgeDir = noBaselineOnly ? neutralColor : dir;
             const badgeSurface = compositeOver(badgeDir, 88, this.currentSurface);
             const automaticBadge = noBaselineOnly ? comp.neutralColor.value.value === "#5e5d5a" : automaticDirection;
-            const badgeOverrideInk = badgeColorOverride && codex
-                ? forcedInk(badgeColorOverride, contrastInk(badgeSurface, "#000000", "#ffffff"),
-                    { ...codex, surfaceHex: badgeSurface }, false)
-                : badgeColorOverride;
-            const badgeInk = this.isHighContrast
-                ? this.highContrastForeground
-                : (badgeOverrideInk || (automaticBadge ? this.readableInk(badgeDir, badgeSurface) : badgeDir));
+            // The same ink rule against a given surface: the badge tint for Arrow's pill, the card
+            // surface for Trail's change text (which has no pill behind it).
+            const inkOn = (surfaceHex: string): string => {
+                const overrideInk = badgeColorOverride && codex
+                    ? forcedInk(badgeColorOverride, contrastInk(surfaceHex, "#000000", "#ffffff"),
+                        { ...codex, surfaceHex }, false)
+                    : badgeColorOverride;
+                return this.isHighContrast
+                    ? this.highContrastForeground
+                    : (overrideInk || (automaticBadge ? this.readableInk(badgeDir, surfaceHex) : badgeDir));
+            };
+            const badgeInk = inkOn(badgeSurface);
+            const changeInk = inkOn(this.currentSurface);
             const nowInk = this.isHighContrast
                 ? this.highContrastForeground
                 : (this.valueColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? valColor);
-            return { dir, nowInk, badgeDir, badgeInk };
+            return { dir, nowInk, badgeDir, badgeInk, changeInk };
         };
 
         // Scale: shared across rows or per category, custom min/max, the same rules and pads as the

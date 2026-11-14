@@ -79,6 +79,8 @@ export interface RowColors {
     nowInk: string;
     /** Change text and pill ink. */
     badgeInk: string;
+    /** Trail's change text sits on the card surface, not on the badge tint: ink chosen against that surface. */
+    changeInk: string;
     /** Pill / chip colour (neutral when there is no baseline to compare with). */
     badgeDir: string;
 }
@@ -412,7 +414,7 @@ function drawAxis(ctx: CometContext, chartLeft: number, chartWidth: number, rows
                     .attr("x1", chartLeft + shared(v)).attr("x2", chartLeft + shared(v))
                     .attr("y1", y1).attr("y2", y2)
                     .attr("stroke", ctx.gridColor).attr("stroke-width", 1)
-                    .attr("opacity", ctx.hc.active ? 1 : 0.7);
+                    .attr("opacity", ctx.hc.active ? (bands ? 0.5 : 1) : 0.7);
             });
         });
     }
@@ -695,7 +697,10 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
     const xRange: [number, number] = [edge, chartWidth - edge];
     const trackCy = nameH + 4 + trackBlockH / 2;
     const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge,
-        { rowH, count: rows.length, top: trackCy - bandHalf - 3, bottom: trackCy + bandHalf + 3 });
+        ctx.hc.active
+            // High contrast: ticks span the track height only, so the heavier Then tick stands apart from them.
+            ? { rowH, count: rows.length, top: trackCy - ctx.trackHeight / 2, bottom: trackCy + ctx.trackHeight / 2 }
+            : { rowH, count: rows.length, top: trackCy - bandHalf - 3, bottom: trackCy + bandHalf + 3 });
 
     rows.forEach((row, idx) => {
         const y = rowsTop + idx * rowH;
@@ -743,7 +748,7 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
         ctx.fitLabel(label.node(), nameW);
 
         if (change || showPair) {
-            const rt = text(g, ctx, "", right, nameY, { size: ctx.badge.size, weight: ctx.badge.weight, family: ctx.badge.family, color: col.badgeInk }, "end", true, "nvt-change");
+            const rt = text(g, ctx, "", right, nameY, { size: ctx.badge.size, weight: ctx.badge.weight, family: ctx.badge.family, color: col.changeInk }, "end", true, "nvt-change");
             const span = (value: string, st: TextStyle, fill: string, cls: string, size = st.size): Selection<SVGTSpanElement, unknown, null, undefined> => {
                 const t = rt.append("tspan").text(value)
                     .attr("font-size", size + "px").attr("font-weight", st.weight).attr("font-family", st.family)
@@ -752,7 +757,7 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
                 mark(t as unknown as AnySel, cls);
                 return t;
             };
-            if (change) span(change, ctx.badge, col.badgeInk, "nvt-change-text");
+            if (change) span(change, ctx.badge, col.changeInk, "nvt-change-text");
             if (showPair) {
                 const first = span(thenText, ctx.then, ctx.then.color, "nvt-then-value", pairSize);
                 if (change) first.attr("dx", 8);
@@ -770,8 +775,8 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
             // Neutral Then tick, then the trail from Then to Now (gradient runs Then -> Now, so it
             // reads the same rising or falling).
             mark(g.append("line") as unknown as AnySel, "nvt-then")
-                .attr("x1", thenX).attr("x2", thenX).attr("y1", cy - 6).attr("y2", cy + 6)
-                .attr("stroke", ctx.hc.active ? ctx.hc.color : ctx.thenRing).attr("stroke-width", 1.5);
+                .attr("x1", thenX).attr("x2", thenX).attr("y1", cy - (ctx.hc.active ? 8 : 6)).attr("y2", cy + (ctx.hc.active ? 8 : 6))
+                .attr("stroke", ctx.hc.active ? ctx.hc.color : ctx.thenRing).attr("stroke-width", ctx.hc.active ? 2 : 1.5);
             let fill: string;
             if (ctx.hc.active) {
                 fill = ctx.hc.color;
