@@ -1,0 +1,10 @@
+Observed before the fix (branch at 11748ff vs baselines captured from unchanged main 12d4e28):
+LEGACY-EXTRA absent: 0/10 identical to main
+LEGACY-EXTRA dumbbell: 0/10 identical to main
+LEGACY-EXTRA bogus: 0/10 identical to main
+rows drawn, main vs branch (wide, light):
+r1-indep-large-equal main_rows=2 branch_rows=0
+r1-target-off main_rows=1 branch_rows=0
+r1-target-on main_rows=1 branch_rows=0
+r1-shared-large-equal main_rows=2 branch_rows=0
+Main's own renders contain no Infinity and no NaN (manifest.json domContainsInfinity/domContainsNaN false for all 10 cases).

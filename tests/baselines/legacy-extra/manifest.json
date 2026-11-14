@@ -1,0 +1,86 @@
+{
+ "kind": "legacy-extra-captured-from-main",
+ "sourceCommit": "12d4e28d1954065aa5887ed78c7af8cc8a2edf96",
+ "cases": {
+  "r1-indep-large-equal__light__wide": {
+   "domContainsInfinity": false,
+   "domContainsNaN": false,
+   "rows": 2,
+   "renderingFailed": 0,
+   "pageErrors": [],
+   "exception": null
+  },
+  "r1-indep-large-equal__light__narrow": {
+   "domContainsInfinity": false,
+   "domContainsNaN": false,
+   "rows": 2,
+   "renderingFailed": 0,
+   "pageErrors": [],
+   "exception": null
+  },
+  "r1-target-off__light__wide": {
+   "domContainsInfinity": false,
+   "domContainsNaN": false,
+   "rows": 1,
+   "renderingFailed": 0,
+   "pageErrors": [],
+   "exception": null
+  },
+  "r1-target-off__light__narrow": {
+   "domContainsInfinity": false,
+   "domContainsNaN": false,
+   "rows": 1,
+   "renderingFailed": 0,
+   "pageErrors": [],
+   "exception": null
+  },
+  "r1-target-off-indep__light__wide": {
+   "domContainsInfinity": false,
+   "domContainsNaN": false,
+   "rows": 1,
+   "renderingFailed": 0,
+   "pageErrors": [],
+   "exception": null
+  },
+  "r1-target-off-indep__light__narrow": {
+   "domContainsInfinity": false,
+   "domContainsNaN": false,
+   "rows": 1,
+   "renderingFailed": 0,
+   "pageErrors": [],
+   "exception": null
+  },
+  "r1-target-on__light__wide": {
+   "domContainsInfinity": false,
+   "domContainsNaN": false,
+   "rows": 1,
+   "renderingFailed": 0,
+   "pageErrors": [],
+   "exception": null
+  },
+  "r1-target-on__light__narrow": {
+   "domContainsInfinity": false,
+   "domContainsNaN": false,
+   "rows": 1,
+   "renderingFailed": 0,
+   "pageErrors": [],
+   "exception": null
+  },
+  "r1-shared-large-equal__light__wide": {
+   "domContainsInfinity": false,
+   "domContainsNaN": false,
+   "rows": 2,
+   "renderingFailed": 0,
+   "pageErrors": [],
+   "exception": null
+  },
+  "r1-shared-large-equal__light__narrow": {
+   "domContainsInfinity": false,
+   "domContainsNaN": false,
+   "rows": 2,
+   "renderingFailed": 0,
+   "pageErrors": [],
+   "exception": null
+  }
+ }
+}
