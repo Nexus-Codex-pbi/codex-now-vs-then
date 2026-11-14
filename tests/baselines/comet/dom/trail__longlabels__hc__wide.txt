@@ -48,10 +48,14 @@
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="8.5">
           "Enterprise accounts - North America and Canada, strategic"
         <text class="nvt-comet nvt-change" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="end" x="1008" y="8.5">
-          <tspan class="nvt-comet" fill="#ffffff" font-weight="700">
+          <tspan class="nvt-comet nvt-change-text" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" text-decoration="none">
             "+20.0%"
-          <tspan class="nvt-comet" dx="8" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-weight="600">
-            "700.0 → 840.0"
+          <tspan class="nvt-comet nvt-then-value" dx="8" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" text-decoration="none">
+            "700.0"
+          <tspan class="nvt-comet nvt-to" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" text-decoration="none">
+            "→"
+          <tspan class="nvt-comet nvt-now-value" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" text-decoration="none">
+            "840.0"
         <rect class="nvt-comet nvt-track" fill="#ffffff" height="6" opacity="0.35" rx="3" width="992" x="16" y="26">
         <line class="nvt-comet nvt-then" stroke="#ffffff" stroke-width="1.5" x1="518.68" x2="518.68" y1="23" y2="35">
         <rect class="nvt-comet nvt-trail" fill="#ffffff" height="6" rx="3" width="93.49" x="518.68" y="26">
@@ -61,10 +65,14 @@
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="8.5">
           "Mid-market renewals across the Asia Pacific region (APAC)"
         <text class="nvt-comet nvt-change" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="end" x="1008" y="8.5">
-          <tspan class="nvt-comet" fill="#ffffff" font-weight="700">
+          <tspan class="nvt-comet nvt-change-text" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" text-decoration="none">
             "-26.8%"
-          <tspan class="nvt-comet" dx="8" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-weight="600">
-            "560.0 → 410.0"
+          <tspan class="nvt-comet nvt-then-value" dx="8" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" text-decoration="none">
+            "560.0"
+          <tspan class="nvt-comet nvt-to" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" text-decoration="none">
+            "→"
+          <tspan class="nvt-comet nvt-now-value" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" text-decoration="none">
+            "410.0"
         <rect class="nvt-comet nvt-track" fill="#ffffff" height="6" opacity="0.35" rx="3" width="992" x="16" y="26">
         <line class="nvt-comet nvt-then" stroke="#ffffff" stroke-width="1.5" x1="425.19" x2="425.19" y1="23" y2="35">
         <rect class="nvt-comet nvt-trail" fill="#ffffff" height="6" rx="3" width="100.16" x="325.03" y="26">
@@ -74,10 +82,14 @@
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="8.5">
           "Partner-sourced pipeline, including resellers and integrators"
         <text class="nvt-comet nvt-change" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="end" x="1008" y="8.5">
-          <tspan class="nvt-comet" fill="#ffffff" font-weight="700">
+          <tspan class="nvt-comet nvt-change-text" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" text-decoration="none">
             "+17.9%"
-          <tspan class="nvt-comet" dx="8" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-weight="600">
-            "1.1K → 1.3K"
+          <tspan class="nvt-comet nvt-then-value" dx="8" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" text-decoration="none">
+            "1.1K"
+          <tspan class="nvt-comet nvt-to" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" text-decoration="none">
+            "→"
+          <tspan class="nvt-comet nvt-now-value" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" text-decoration="none">
+            "1.3K"
         <rect class="nvt-comet nvt-track" fill="#ffffff" height="6" opacity="0.35" rx="3" width="992" x="16" y="26">
         <line class="nvt-comet nvt-then" stroke="#ffffff" stroke-width="1.5" x1="799.14" x2="799.14" y1="23" y2="35">
         <rect class="nvt-comet nvt-trail" fill="#ffffff" height="6" rx="3" width="133.55" x="799.14" y="26">
@@ -87,10 +99,14 @@
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="8.5">
           "Self-serve conversions from the 14 day free trial funnel"
         <text class="nvt-comet nvt-change" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="end" x="1008" y="8.5">
-          <tspan class="nvt-comet" fill="#ffffff" font-weight="700">
+          <tspan class="nvt-comet nvt-change-text" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" text-decoration="none">
             "+58.3%"
-          <tspan class="nvt-comet" dx="8" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-weight="600">
-            "60.0 → 95.0"
+          <tspan class="nvt-comet nvt-then-value" dx="8" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" text-decoration="none">
+            "60.0"
+          <tspan class="nvt-comet nvt-to" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" text-decoration="none">
+            "→"
+          <tspan class="nvt-comet nvt-now-value" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" text-decoration="none">
+            "95.0"
         <rect class="nvt-comet nvt-track" fill="#ffffff" height="6" opacity="0.35" rx="3" width="992" x="16" y="26">
         <line class="nvt-comet nvt-then" stroke="#ffffff" stroke-width="1.5" x1="91.31" x2="91.31" y1="23" y2="35">
         <rect class="nvt-comet nvt-trail" fill="#ffffff" height="6" rx="3" width="23.37" x="91.31" y="26">
@@ -100,10 +116,14 @@
         <text class="nvt-comet nvt-cat" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="13px" font-style="normal" font-weight="700" text-anchor="start" text-decoration="none" x="16" y="8.5">
           "Customer success expansion revenue (upsell and cross-sell)"
         <text class="nvt-comet nvt-change" dominant-baseline="central" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-weight="700" style="font-feature-settings: "tnum";" text-anchor="end" x="1008" y="8.5">
-          <tspan class="nvt-comet" fill="#ffffff" font-weight="700">
+          <tspan class="nvt-comet nvt-change-text" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="700" text-decoration="none">
             "+0.0%"
-          <tspan class="nvt-comet" dx="8" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-weight="600">
-            "780.0 → 780.0"
+          <tspan class="nvt-comet nvt-then-value" dx="8" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" text-decoration="none">
+            "780.0"
+          <tspan class="nvt-comet nvt-to" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="11px" font-style="normal" font-weight="400" text-decoration="none">
+            "→"
+          <tspan class="nvt-comet nvt-now-value" fill="#ffffff" font-family="Segoe UI, sans-serif" font-size="12px" font-style="normal" font-weight="700" text-decoration="none">
+            "780.0"
         <rect class="nvt-comet nvt-track" fill="#ffffff" height="6" opacity="0.35" rx="3" width="992" x="16" y="26">
         <circle class="nvt-comet nvt-then" cx="572.1" cy="29" fill="#000000" r="7.5" stroke="#ffffff" stroke-width="1.75">
         <circle class="nvt-comet nvt-head" cx="572.1" cy="29" fill="#ffffff" r="5" stroke="#000000" stroke-width="1.5" style="filter: none;">
