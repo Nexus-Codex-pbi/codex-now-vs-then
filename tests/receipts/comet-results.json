@@ -1,5 +1,5 @@
 {
- "passed": 16,
+ "passed": 20,
  "failed": 0,
  "tests": [
   {
@@ -80,6 +80,26 @@
   {
    "test": "T19",
    "name": "text inside the viewport, all comet cases",
+   "result": "PASS"
+  },
+  {
+   "test": "T20",
+   "name": "HC trail Then tick vs grid ticks",
+   "result": "PASS"
+  },
+  {
+   "test": "T21",
+   "name": "trail change ink against the card surface",
+   "result": "PASS"
+  },
+  {
+   "test": "T22",
+   "name": "Fix C change text keeps its unit or an ellipsis",
+   "result": "PASS"
+  },
+  {
+   "test": "T23",
+   "name": "Percentage Change tooltip label, Tapered default",
    "result": "PASS"
   }
  ]
