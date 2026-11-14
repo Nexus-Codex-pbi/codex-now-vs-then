@@ -23,7 +23,10 @@ import DataView = powerbi.DataView;
 
 import { VisualFormattingSettingsModel, alignSelfFor, textAlignFor } from "./settings";
 import { formatValue, clamp } from "./utils";
-import { resolveMarkStyle } from "./cometStyles";
+import {
+    resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight,
+    CometContext, CometRow, RowColors, TextStyle,
+} from "./cometStyles";
 
 import { dataViewWildcard } from "powerbi-visuals-utils-dataviewutils";
 import { ColorHelper } from "powerbi-visuals-utils-colorutils";
@@ -144,6 +147,11 @@ export class Visual implements IVisual {
 
     private lastUpdateOptions: VisualUpdateOptions | null = null;
     private destroyed = false;
+
+    // Comet mode: this instance's id-prefix number, and the count of rows parseData left out
+    // because their change (or the domain they imply) overflows a finite double (1180.2.4).
+    private readonly cometInstance: number = nextCometInstance();
+    private unsupportedRangeRows = 0;
 
     private readonly contextMenuHandler = (event: MouseEvent): void => {
         const element = event.target instanceof Element ? event.target.closest(".metric-row") : null;
@@ -270,6 +278,9 @@ export class Visual implements IVisual {
             // Set viewport size on scroll container
             this.scrollContainer.style("width", width + "px").style("height", height + "px");
 
+            // The range notice (if any) belongs to the previous update only.
+            this.removeRangeNotice();
+
             // Clear (re-creates <defs> below — selectAll("*") also removes it)
             this.svg.node()?.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
             this.svg.selectAll("*").interrupt().on("mousemove mouseleave click keydown", null).remove();
@@ -328,13 +339,18 @@ export class Visual implements IVisual {
             this.categoricalCategories = dataView?.categorical?.categories?.[0];
 
             const rows = this.parseData(dataView);
-            if (rows.length === 0) {
+            // 1180.2.4: if the readings span more than a finite double can hold (with the
+            // headroom the axis padding needs), nothing can be placed honestly: say so, never draw
+            // Infinity/NaN coordinates and never draw an overflowing row as zero.
+            const rangeOverflow = rows.length > 0 && this.spanOverflows(rows);
+            if (rows.length === 0 || rangeOverflow) {
                 this.titleEl.style.display = "none";
                 applyCardSignature(this.cornerSignature, this.formattingSettings.cardSignature, {
                     autoHex: neonColorFor(accentToken(theme), codex), hcActive: hc.active, hcColor: hc.color, mirror: true, muted: true,
                     flareHex: flareHexFor(codex),
                 });
-                this.renderEmpty(sc.clientWidth, sc.clientHeight, theme);
+                this.renderEmpty(sc.clientWidth, sc.clientHeight, theme,
+                    rangeOverflow || this.unsupportedRangeRows > 0 ? "Visual_UnsupportedRange_All" : "Visual_EmptyState");
                 this.eventService.renderingFinished(options);
                 return;
             }
@@ -410,15 +426,28 @@ export class Visual implements IVisual {
 
             // Let the browser allocate border and scrollbar space, including
             // the title's actual wrapped height, before measuring the plot.
-            const contentH = this.computeContentHeight(rows);
-            this.svg.attr("height", contentH);
-            const drawWidth = sc.clientWidth;
-            this.svg.attr("width", drawWidth);
-            const rendered = this.renderDumbbell(rows, drawWidth, shouldAnimate, showAxisTitles, xAxisTitleText, yAxisTitleText, theme, hc);
+            let rendered: boolean;
+            if (resolveMarkStyle(this.formattingSettings.comparisonCard.markStyle) === "dumbbell") {
+                const contentH = this.computeContentHeight(rows);
+                this.svg.attr("height", contentH);
+                const drawWidth = sc.clientWidth;
+                this.svg.attr("width", drawWidth);
+                rendered = this.renderDumbbell(rows, drawWidth, shouldAnimate, showAxisTitles, xAxisTitleText, yAxisTitleText, theme, hc);
+            } else {
+                // Comet: the same rows, scales, formatters and interactions, drawn by cometStyles.ts.
+                const cometStyle = resolveCometStyle(this.formattingSettings.comparisonCard.cometStyle);
+                const drawWidth = sc.clientWidth;
+                const ctx = this.buildCometContext(rows, drawWidth, shouldAnimate, theme, hc);
+                this.svg.attr("height", computeCometContentHeight(cometStyle, rows.length, ctx));
+                this.svg.attr("width", drawWidth);
+                rendered = renderComet(cometStyle, ctx, sc.clientHeight - this.titleEl.offsetHeight);
+            }
             if (!rendered) {
                 this.svg.attr("height", Math.max(0, sc.clientHeight - this.titleEl.offsetHeight));
                 this.svg.attr("width", sc.clientWidth);
             }
+            // 1180.2.4: rows left out for overflow are announced, never drawn as zero.
+            if (this.unsupportedRangeRows > 0) this.appendRangeNotice();
 
             this.eventService.renderingFinished(options);
         } catch (e) {
@@ -427,6 +456,7 @@ export class Visual implements IVisual {
     }
 
     private parseData(dataView: DataView): MetricRow[] {
+        this.unsupportedRangeRows = 0;
         if (!dataView?.categorical?.categories?.[0]?.values?.length) return [];
 
         const catColumn = dataView.categorical.categories[0];
@@ -470,13 +500,20 @@ export class Visual implements IVisual {
             if (nowVal === null || thenVal === null) continue;
 
             const change = nowVal - thenVal;
+            // 1180.2.4: two finite readings can still differ by more than a double holds
+            // (MAX_VALUE - -MAX_VALUE is Infinity). Such a row has no honest geometry or
+            // change: leave it out and count it for the notice, never draw it as zero.
+            if (!Number.isFinite(change)) { this.unsupportedRangeRows++; continue; }
             // A zero baseline has no relative change to express. The old
             // fallback reported EVERY rise from zero as "+0.0%" — 0 -> 10 read
             // as no movement at all (NEXUS cycle-09 §1). null means "no
             // baseline": the badge and the tooltip render the same em-dash
             // utils.formatValue() already uses for a missing reading. The raw
             // `change` is untouched and still drives arrow/direction/absolute.
-            const changePct = thenVal !== 0 ? (change / Math.abs(thenVal)) * 100 : nowVal === 0 ? 0 : null;
+            const changePctRaw = thenVal !== 0 ? (change / Math.abs(thenVal)) * 100 : nowVal === 0 ? 0 : null;
+            // 1180.2.4: a finite change over a tiny base can overflow to Infinity. No value
+            // (the same em-dash path as a zero baseline), never "Infinity%" and never zero.
+            const changePct = changePctRaw !== null && !Number.isFinite(changePctRaw) ? null : changePctRaw;
 
             // Per-row format and direction from data roles
             const rowFormat = getStr("format");
@@ -607,6 +644,252 @@ export class Visual implements IVisual {
 
     private secondaryInk(): string {
         return mutedInk(contrastInk(this.currentSurface, "#000000", "#ffffff"), this.currentSurface);
+    }
+
+    // ─── Finite-overflow guards (1180.2.4) ────────────────────────────────────────
+    /** True when the plotted readings (and bands) span more than a finite double can hold, with
+     *  the headroom the axis padding needs. Plain loops: no spread over a large array. */
+    private spanOverflows(rows: MetricRow[]): boolean {
+        let min = Infinity;
+        let max = -Infinity;
+        const take = (v: number | null): void => {
+            if (v === null) return;
+            if (v < min) min = v;
+            if (v > max) max = v;
+        };
+        for (let i = 0; i < rows.length; i++) {
+            take(rows[i].nowValue);
+            take(rows[i].thenValue);
+            take(rows[i].targetRangeLow);
+            take(rows[i].targetRangeHigh);
+        }
+        const span = max - min;
+        const headroom = span * 3;
+        return !Number.isFinite(span) || !Number.isFinite(headroom)
+            || !Number.isFinite(min - headroom) || !Number.isFinite(max + headroom);
+    }
+
+    private removeRangeNotice(): void {
+        this.scrollContainer?.selectAll(".nvt-range-notice").remove();
+    }
+
+    private appendRangeNotice(): void {
+        const message = this.localizationManager.getDisplayName("Visual_UnsupportedRange_Rows")
+            .replace("{0}", String(this.unsupportedRangeRows));
+        this.scrollContainer.append("div")
+            .classed("nvt-range-notice", true)
+            .style("font", "11px Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
+            .style("padding", "6px 16px 8px")
+            .style("color", this.isHighContrast ? this.highContrastForeground : this.secondaryInk())
+            .text(message);
+    }
+
+    // ─── Comet mode: the same resolution renderDumbbell makes, handed to cometStyles.ts ───
+    private buildCometContext(rows: MetricRow[], width: number, animate: boolean,
+        theme: Theme, hc: ReturnType<typeof applyHighContrast>): CometContext {
+        const comp = this.formattingSettings.comparisonCard;
+        const lbl = this.formattingSettings.labelCard;
+        const style = this.formattingSettings.styleCard;
+        const axisCard = this.formattingSettings.axisCard;
+
+        const codex = this.codex;
+        const inkOverride = codex ? codex.mode !== "auto" : false;
+        const ink = (userHex: string, modeDefaultHex: string, sentinelHex: string): string =>
+            codex ? forcedInk(userHex, modeDefaultHex, codex, userHex === sentinelHex)
+                : (userHex === sentinelHex ? modeDefaultHex : userHex);
+        const chrome = (userHex: string, modeTokenHex: string, sentinelHex: string): string =>
+            codex && codex.mode !== "auto"
+                ? forcedChrome(userHex, modeTokenHex, codex, userHex === sentinelHex)
+                : (userHex === sentinelHex ? modeTokenHex : userHex);
+
+        // Direction law: untouched defaults take the design colours, a user pick still wins.
+        let positiveColor = comp.positiveColor.value.value === "#007064"
+            ? directionColor(1, theme) : comp.positiveColor.value.value;
+        let negativeColor = comp.negativeColor.value.value === "#e60e22"
+            ? directionColor(-1, theme) : comp.negativeColor.value.value;
+        let neutralColor = comp.neutralColor.value.value === "#5e5d5a"
+            ? this.secondaryInk() : comp.neutralColor.value.value;
+        const dotRadius = Math.max(3, comp.dotRadius.value);
+
+        const reducedMotion = prefersReducedMotion();
+        const dur = reducedMotion ? 0 : Math.min(Math.max(0, comp.animationDuration.value), MOTION_MAX_MS);
+        const stagger = reducedMotion ? 0 : Math.max(0, comp.staggerDelay.value);
+
+        const catFontSize = clamp(lbl.categoryFontSize.value, 8, 30);
+        let catColor = ink(lbl.categoryColor.value.value,
+            this.readableInk(theme === "dark" ? surfaceTokens("dark").text : "#1a1a1a"), "#1a1a1a");
+        const valFontSize = clamp(lbl.valueFontSize.value, 8, 24);
+        let valColor = ink(lbl.valueColor.value.value,
+            this.readableInk(theme === "dark" ? surfaceTokens("dark").text : "#333333"), "#333333");
+        const thenFontSize = clamp(lbl.thenFontSize.value, 8, 24);
+        let thenValueColor = ink(lbl.thenColor.value.value, this.secondaryInk(), "#5e5d5a");
+        const badgeFontSize = clamp(lbl.badgeFontSize.value, 8, 20);
+        const badgeColorOverride = (lbl.badgeColor.value?.value || "").trim();
+
+        const weightFor = (bold: boolean | undefined, restWeight: string): string => bold ? "700" : restWeight;
+        const stack = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif";
+
+        let trackColor = chrome(style.trackColor.value.value, surfaceTokens(theme).track, "#1c1c3a");
+        if (this.isHighContrast) {
+            trackColor = this.highContrastForeground;
+            positiveColor = this.highContrastForeground;
+            negativeColor = this.highContrastForeground;
+            neutralColor = this.highContrastForeground;
+            catColor = this.highContrastForeground;
+            valColor = this.highContrastForeground;
+            thenValueColor = this.highContrastForeground;
+        }
+        this.scrollContainer.style("background-color", this.currentBackgroundCss);
+
+        const cat: TextStyle = {
+            size: catFontSize, weight: weightFor(lbl.categoryBold.value, "600"),
+            style: lbl.categoryItalic.value ? "italic" : "normal",
+            decoration: lbl.categoryUnderline.value ? "underline" : "none",
+            family: lbl.categoryFontFamily.value || stack, color: catColor,
+        };
+        const val: TextStyle = {
+            size: valFontSize, weight: weightFor(lbl.valueBold.value, "400"),
+            style: lbl.valueItalic.value ? "italic" : "normal",
+            decoration: lbl.valueUnderline.value ? "underline" : "none",
+            family: lbl.valueFontFamily.value || stack, color: valColor,
+        };
+        const then: TextStyle = {
+            size: thenFontSize, weight: weightFor(lbl.thenBold.value, "400"),
+            style: lbl.thenItalic.value ? "italic" : "normal",
+            decoration: lbl.thenUnderline.value ? "underline" : "none",
+            family: lbl.thenFontFamily.value || stack, color: thenValueColor,
+        };
+        const badge: TextStyle = {
+            size: badgeFontSize, weight: weightFor(lbl.badgeBold.value, "400"),
+            style: lbl.badgeItalic.value ? "italic" : "normal",
+            decoration: lbl.badgeUnderline.value ? "underline" : "none",
+            family: lbl.badgeFontFamily.value || stack, color: valColor,
+        };
+
+        const colors = (row: CometRow): RowColors => {
+            const instanceObjects = this.categoricalCategories?.objects?.[row.categoryIndex];
+            const resolvedPositive = this.isHighContrast
+                ? this.highContrastForeground
+                : (this.positiveColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? positiveColor);
+            const dir = row.direction === "positive" ? resolvedPositive
+                : row.direction === "negative" ? negativeColor : neutralColor;
+            const automaticDirection = inkOverride || (row.direction === "positive"
+                ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositive, positiveColor)
+                : row.direction === "negative" ? comp.negativeColor.value.value === "#e60e22"
+                    : comp.neutralColor.value.value === "#5e5d5a");
+            const { noBaselineOnly } = this.formatVariance(row as MetricRow);
+            const badgeDir = noBaselineOnly ? neutralColor : dir;
+            const badgeSurface = compositeOver(badgeDir, 88, this.currentSurface);
+            const automaticBadge = noBaselineOnly ? comp.neutralColor.value.value === "#5e5d5a" : automaticDirection;
+            const badgeOverrideInk = badgeColorOverride && codex
+                ? forcedInk(badgeColorOverride, contrastInk(badgeSurface, "#000000", "#ffffff"),
+                    { ...codex, surfaceHex: badgeSurface }, false)
+                : badgeColorOverride;
+            const badgeInk = this.isHighContrast
+                ? this.highContrastForeground
+                : (badgeOverrideInk || (automaticBadge ? this.readableInk(badgeDir, badgeSurface) : badgeDir));
+            const nowInk = this.isHighContrast
+                ? this.highContrastForeground
+                : (this.valueColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? valColor);
+            return { dir, nowInk, badgeDir, badgeInk };
+        };
+
+        // Scale: shared across rows or per category, custom min/max, the same rules and pads as the
+        // dumbbell. min/max by loop, never a spread over the row array.
+        const axisMode = (axisCard.axisMode.value?.value as string) || "shared";
+        const perCatPadPct = clamp(axisCard.perCategoryPadding.value, 0, 200) / 100;
+        const customMinRaw = parseFloat(axisCard.customAxisMin.value || "");
+        const customMaxRaw = parseFloat(axisCard.customAxisMax.value || "");
+        const hasCustomDomain = Number.isFinite(customMinRaw) && Number.isFinite(customMaxRaw) && customMaxRaw > customMinRaw;
+        let gMin = Infinity;
+        let gMax = -Infinity;
+        const take = (v: number | null): void => {
+            if (v === null) return;
+            if (v < gMin) gMin = v;
+            if (v > gMax) gMax = v;
+        };
+        for (let i = 0; i < rows.length; i++) {
+            take(rows[i].nowValue); take(rows[i].thenValue);
+            take(rows[i].targetRangeLow); take(rows[i].targetRangeHigh);
+        }
+        const sharedPad = (gMax - gMin) * 0.08 || 1;
+        const scaleFor = (row: CometRow | null, range: [number, number]) => {
+            if (row === null || axisMode !== "perCategory") {
+                return hasCustomDomain
+                    ? scaleLinear().domain([customMinRaw, customMaxRaw]).range(range)
+                    : scaleLinear().domain([gMin - sharedPad, gMax + sharedPad]).range(range);
+            }
+            let lo = Infinity;
+            let hi = -Infinity;
+            const rv = [row.nowValue, row.thenValue, row.targetRangeLow, row.targetRangeHigh];
+            for (let i = 0; i < rv.length; i++) {
+                const v = rv[i];
+                if (v === null) continue;
+                if (v < lo) lo = v;
+                if (v > hi) hi = v;
+            }
+            const span = hi - lo;
+            const pad = span > 0 ? span * perCatPadPct : (Math.abs(hi) * perCatPadPct || 1);
+            return scaleLinear().domain([lo - pad, hi + pad]).range(range);
+        };
+
+        // Extra content height: the same rules computeContentHeight applies.
+        let extraHeight = 0;
+        if (axisCard?.showAxisTitles?.value && axisCard?.xAxisTitle?.value) extraHeight += catFontSize + 8;
+        const showGridlines = !!axisCard.showAxisGridlines.value;
+        if (showGridlines && axisMode === "shared") extraHeight += 18;
+
+        const glowMix = hc.active ? 0 : codex?.neon ? codex.glow : (theme === "dark" ? 55 : 0);
+
+        return {
+            svg: this.svg,
+            defs: this.gradientDefs,
+            prefix: `nvt-c${this.cometInstance}-`,
+            width,
+            rows: rows as CometRow[],
+            hc: { active: hc.active, color: hc.color, background: hc.background },
+            surface: this.currentSurface,
+            animate,
+            dur,
+            stagger,
+            cat, val, then, badge,
+            nowLabel: lbl.nowLabel.value || "Now",
+            thenLabel: lbl.thenLabel.value || "Then",
+            showLabels: lbl.showLabels.value,
+            showBadge: comp.showVarianceBadge.value,
+            endpointFontSize: clamp(lbl.endpointLabelFontSize.value, 6, 24),
+            endpointBold: lbl.endpointLabelBold.value,
+            dotRadius,
+            trackHeight: Math.max(1, style.trackHeight.value),
+            rowSpacing: Math.max(4, style.rowSpacing.value),
+            trackColor,
+            thenRing: hc.active ? hc.color : this.secondaryInk(),
+            thenFill: hc.active ? hc.background : this.currentSurface,
+            mutedInk: this.isHighContrast ? this.highContrastForeground : this.secondaryInk(),
+            targetColor: targetToken(theme),
+            showTargetRange: !!axisCard.showTargetRange.value,
+            sharedAxis: axisMode === "shared",
+            showGridlines,
+            gridColor: this.isHighContrast ? this.highContrastForeground : surfaceTokens(theme).border,
+            tickColor: this.isHighContrast ? this.highContrastForeground : this.secondaryInk(),
+            showAxisTitles: !!axisCard.showAxisTitles.value,
+            xAxisTitle: axisCard.xAxisTitle.value || "",
+            yAxisTitle: axisCard.yAxisTitle.value || "",
+            axisTitleColor: this.isHighContrast ? this.highContrastForeground : valColor,
+            axisTitleSize: catFontSize,
+            extraHeight,
+            colors,
+            scaleFor,
+            fmt: (value, row) => this.formatRowValue(value, row as MetricRow),
+            variance: (row) => this.formatVariance(row as MetricRow),
+            measure: (t, size, family, weight) => this.measureTextWidth(t, size, family, weight),
+            fitLabel: (node, w) => this.fitCategoryLabel(node, w),
+            glow: (hex) => glowMix > 0
+                ? (codex?.neon ? neonFilter(hex, glowMix) : `drop-shadow(0 0 6px color-mix(in srgb, ${hex} ${glowMix}%, transparent))`)
+                : "none",
+            tooltip: this.tooltipService,
+            selection: this.selectionManager,
+        };
     }
 
     private computeContentHeight(rows: MetricRow[]): number {
@@ -1575,7 +1858,7 @@ export class Visual implements IVisual {
         }
     }
 
-    private renderEmpty(width: number, height: number, theme: Theme = "dark"): void {
+    private renderEmpty(width: number, height: number, theme: Theme = "dark", messageKey: string = "Visual_EmptyState"): void {
         this.svg.attr("width", width).attr("height", height);
         const fillColor = this.isHighContrast ? this.highContrastForeground : this.secondaryInk();
         this.svg.append("text")
@@ -1585,7 +1868,7 @@ export class Visual implements IVisual {
             .attr("font-size", "14px")
             .attr("fill", fillColor)
             .attr("font-family", "Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
-            .text(this.localizationManager.getDisplayName("Visual_EmptyState"));
+            .text(this.localizationManager.getDisplayName(messageKey));
     }
 
     public getFormattingModel(): powerbi.visuals.FormattingModel {
@@ -1604,6 +1887,7 @@ export class Visual implements IVisual {
         this.target.removeEventListener("contextmenu", this.contextMenuHandler);
         this.scrollContainer.node()?.removeEventListener("contextmenu", this.contextMenuHandler);
         this.svg.node()?.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+        this.removeRangeNotice();
         this.svg.selectAll("*").interrupt().on("mousemove mouseleave click keydown", null).remove();
         this.svg.interrupt();
         this.tooltipService.hide({ isTouchEvent: false, immediately: true });

@@ -1,7 +1,28 @@
 "use strict";
 
-// Comet mode: types and resolvers (renderers are added below in a later commit).
-// String-literal unions and plain arrays only: no `enum` / `const enum` (TS2475 history).
+// Comet mode: three ways to draw each category's Then -> Now travel.
+//   tapered  A: a tail that widens from Then into a lit head at Now
+//   arrow    B: a thin arrow with the change in a pill column
+//   trail    C: a stacked row with a fading trail under the name
+// Rows, scales, formatters, colours and interactions come from the Visual (CometContext),
+// resolved by exactly the rules renderDumbbell uses, so numbers and identities read the same
+// in every mode. Pure DOM through d3-selection (no HTML injection); string-literal unions and
+// plain arrays only (no `enum` / `const enum`, TS2475 history). Every node gets class
+// `nvt-comet` and hangs under the visual's svg / <defs>, so the existing clear in update()
+// and destroy() removes it.
+
+import powerbi from "powerbi-visuals-api";
+import { Selection } from "d3-selection";
+import "d3-transition";
+import { ScaleLinear } from "d3-scale";
+
+import { TABULAR_NUMS, mix } from "./shared/designTokens";
+import { clamp } from "./utils";
+
+import ISelectionId = powerbi.visuals.ISelectionId;
+import ITooltipService = powerbi.extensibility.ITooltipService;
+import ISelectionManager = powerbi.extensibility.ISelectionManager;
+import VisualTooltipDataItem = powerbi.extensibility.VisualTooltipDataItem;
 
 export type MarkStyle = "dumbbell" | "comet";
 export type CometStyle = "tapered" | "arrow" | "trail";
@@ -18,3 +39,685 @@ export function resolveCometStyle(slice: SliceLike | undefined): CometStyle {
     const v = slice?.value?.value;
     return v === "arrow" || v === "trail" || v === "tapered" ? v : "tapered";
 }
+
+let cometInstanceCounter = 0;
+/** Instance-unique id prefix source: each Visual takes one number in its constructor. */
+export function nextCometInstance(): number {
+    cometInstanceCounter += 1;
+    return cometInstanceCounter;
+}
+
+export interface CometRow {
+    category: string;
+    nowValue: number;
+    thenValue: number;
+    sortOrder: number | null;
+    change: number;
+    changePct: number | null;
+    rowFormat: string | null;
+    rowDirection: string | null;
+    direction: "positive" | "negative" | "neutral";
+    selectionId: ISelectionId | null;
+    categoryIndex: number;
+    targetRangeLow: number | null;
+    targetRangeHigh: number | null;
+}
+
+export interface TextStyle {
+    size: number;
+    weight: string;
+    style: string;
+    decoration: string;
+    family: string;
+    color: string;
+}
+
+export interface RowColors {
+    /** Mark colour: positive / negative / neutral pane colour, fx-resolved, HC foreground in HC. */
+    dir: string;
+    /** Now value text ink. */
+    nowInk: string;
+    /** Change text and pill ink. */
+    badgeInk: string;
+    /** Pill / chip colour (neutral when there is no baseline to compare with). */
+    badgeDir: string;
+}
+
+type Scale = ScaleLinear<number, number>;
+type SvgSel = Selection<SVGSVGElement, unknown, null, undefined>;
+type DefsSel = Selection<SVGDefsElement, unknown, null, undefined>;
+type GSel = Selection<SVGGElement, CometRow, null, undefined>;
+type AnySel = Selection<SVGElement, unknown, null, undefined>;
+
+export interface CometContext {
+    svg: SvgSel;
+    defs: DefsSel;
+    /** Instance-unique id prefix, e.g. "nvt-c1-". */
+    prefix: string;
+    width: number;
+    rows: CometRow[];
+    hc: { active: boolean; color: string; background: string };
+    surface: string;
+    animate: boolean;
+    /** Already 0 under prefers-reduced-motion. */
+    dur: number;
+    stagger: number;
+    cat: TextStyle;
+    val: TextStyle;
+    then: TextStyle;
+    badge: TextStyle;
+    nowLabel: string;
+    thenLabel: string;
+    showLabels: boolean;
+    showBadge: boolean;
+    endpointFontSize: number;
+    endpointBold: boolean;
+    dotRadius: number;
+    trackHeight: number;
+    rowSpacing: number;
+    trackColor: string;
+    thenRing: string;
+    thenFill: string;
+    mutedInk: string;
+    targetColor: string;
+    showTargetRange: boolean;
+    sharedAxis: boolean;
+    showGridlines: boolean;
+    gridColor: string;
+    tickColor: string;
+    showAxisTitles: boolean;
+    xAxisTitle: string;
+    yAxisTitle: string;
+    axisTitleColor: string;
+    axisTitleSize: number;
+    /** Extra content height for the tick row and the x axis title (same rules as the dumbbell). */
+    extraHeight: number;
+    colors: (row: CometRow) => RowColors;
+    /** Row scale for a range; row = null gives the shared scale. */
+    scaleFor: (row: CometRow | null, range: [number, number]) => Scale;
+    fmt: (value: number, row: CometRow) => string;
+    variance: (row: CometRow) => { varText: string; arrow: string; noBaselineOnly: boolean };
+    measure: (text: string, size: number, family: string, weight: string) => number;
+    fitLabel: (node: SVGTextElement, width: number) => void;
+    glow: (hex: string) => string;
+    tooltip: ITooltipService;
+    selection: ISelectionManager;
+}
+
+const MARGIN = { left: 16, right: 16, top: 12 };
+const CAPTION_FAMILY = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif";
+const MIN_CHART = 96;
+
+// ── geometry helpers ────────────────────────────────────────────────────────────
+
+function headRadius(ctx: CometContext, style: CometStyle): number {
+    return style === "trail" ? Math.max(3, ctx.dotRadius - 1) : Math.max(3, ctx.dotRadius);
+}
+
+function singleLineHeight(ctx: CometContext): number {
+    return Math.max(ctx.cat.size, ctx.val.size, ctx.then.size, ctx.showBadge ? ctx.badge.size + 8 : 0, ctx.dotRadius * 2 + 4);
+}
+
+function stackedHeights(ctx: CometContext): { nameH: number; trackBlockH: number } {
+    const nameH = Math.max(ctx.cat.size, ctx.val.size, ctx.showBadge ? ctx.badge.size : 0) + 4;
+    const trackBlockH = Math.max(ctx.dotRadius * 2 + 4, ctx.trackHeight + 10);
+    return { nameH, trackBlockH };
+}
+
+function arrowHeaderHeight(ctx: CometContext): number {
+    return ctx.showLabels ? ctx.endpointFontSize + 8 : 0;
+}
+
+function rowHeight(ctx: CometContext, style: CometStyle): number {
+    if (style === "trail") {
+        const { nameH, trackBlockH } = stackedHeights(ctx);
+        return nameH + 4 + trackBlockH + ctx.rowSpacing;
+    }
+    return singleLineHeight(ctx) + ctx.rowSpacing;
+}
+
+/** Content height from the settings (no fixed multiplier); the tick row and axis title extras
+ *  follow the dumbbell's own rules. */
+export function computeCometContentHeight(style: CometStyle, rowCount: number, ctx: CometContext): number {
+    const header = style === "arrow" ? arrowHeaderHeight(ctx) : 0;
+    return MARGIN.top + header + rowCount * rowHeight(ctx, style) + ctx.extraHeight;
+}
+
+// ── shared drawing helpers ──────────────────────────────────────────────────────
+
+function mark<T extends AnySel | Selection<SVGElement, CometRow, null, undefined>>(sel: T, extra?: string): T {
+    sel.classed("nvt-comet", true);
+    if (extra) sel.classed(extra, true);
+    return sel;
+}
+
+function text(parent: AnySel | GSel | SvgSel, ctx: CometContext, value: string, x: number, y: number,
+    style: { size: number; weight: string; style?: string; decoration?: string; family: string; color: string },
+    anchor: "start" | "middle" | "end", tabular: boolean, cls?: string): Selection<SVGTextElement, unknown, null, undefined> {
+    const t = (parent as Selection<SVGElement, unknown, null, undefined>).append("text")
+        .attr("x", x).attr("y", y)
+        .attr("text-anchor", anchor)
+        .attr("dominant-baseline", "central")
+        .attr("font-size", style.size + "px")
+        .attr("font-weight", style.weight)
+        .attr("font-family", style.family)
+        .attr("fill", ctx.hc.active ? ctx.hc.color : style.color)
+        .text(value);
+    if (style.style) t.attr("font-style", style.style);
+    if (style.decoration) t.attr("text-decoration", style.decoration);
+    if (tabular) t.style("font-feature-settings", TABULAR_NUMS);
+    mark(t as unknown as AnySel, cls);
+    return t as Selection<SVGTextElement, unknown, null, undefined>;
+}
+
+/** The row group: `<g class="metric-row">` with datum(row), so the Visual's context-menu handler
+ *  (closest(".metric-row")) still resolves the identity. Decoration sits inside it. */
+function bindRowInteractions(ctx: CometContext, row: CometRow, y: number, rowH: number): GSel {
+    const fmt = (v: number): string => ctx.fmt(v, row);
+    const g = ctx.svg.append("g")
+        .datum(row)
+        .classed("metric-row", true)
+        .attr("tabindex", 0)
+        .attr("role", "button")
+        .attr("aria-label", `${row.category}; ${ctx.thenLabel} ${fmt(row.thenValue)}; ${ctx.nowLabel} ${fmt(row.nowValue)}; Change ${ctx.variance(row).varText}`)
+        .style("color", ctx.cat.color)
+        .attr("transform", `translate(0, ${y})`) as unknown as GSel;
+    mark(g);
+
+    mark(g.append("rect") as unknown as AnySel)
+        .attr("x", 0).attr("y", 0)
+        .attr("width", ctx.width)
+        .attr("height", rowH)
+        .attr("fill", "transparent")
+        .style("cursor", "pointer");
+
+    const rowRef = row;
+    const tooltipSvc = ctx.tooltip;
+    const selMgr = ctx.selection;
+    g.on("mousemove", function (event: MouseEvent) {
+        const items: VisualTooltipDataItem[] = [
+            { displayName: "Category", value: rowRef.category },
+            { displayName: ctx.nowLabel, value: fmt(rowRef.nowValue) },
+            { displayName: ctx.thenLabel, value: fmt(rowRef.thenValue) },
+            { displayName: "Change", value: rowRef.changePct === null
+                ? "—"
+                : (rowRef.change >= 0 ? "+" : "") + rowRef.changePct.toFixed(1) + "%" }
+        ];
+        tooltipSvc.show({
+            coordinates: [event.clientX, event.clientY],
+            isTouchEvent: false,
+            dataItems: items,
+            identities: rowRef.selectionId ? [rowRef.selectionId] : []
+        });
+    });
+    g.on("mouseleave", function () {
+        tooltipSvc.hide({ isTouchEvent: false, immediately: false });
+    });
+    g.on("click", function (event: MouseEvent) {
+        if (rowRef.selectionId) {
+            selMgr.select(rowRef.selectionId, event.ctrlKey || event.metaKey);
+        }
+        event.stopPropagation();
+    });
+    g.on("keydown", function (event: KeyboardEvent) {
+        if (event.key === "Enter" || event.key === " ") {
+            if (rowRef.selectionId) selMgr.select(rowRef.selectionId, event.ctrlKey || event.metaKey);
+        } else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+            const bounds = this.getBoundingClientRect();
+            selMgr.showContextMenu(rowRef.selectionId || {}, { x: bounds.x + 8, y: bounds.y + 8 });
+        } else if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+            const targets = Array.from(this.parentElement.querySelectorAll<SVGGElement>(".metric-row"));
+            const index = targets.indexOf(this);
+            const next = event.key === "Home" ? 0 : event.key === "End" ? targets.length - 1
+                : clamp(index + (event.key === "ArrowUp" ? -1 : 1), 0, targets.length - 1);
+            targets[next]?.focus();
+        } else {
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+    });
+    return g;
+}
+
+function fadeIn(g: GSel, ctx: CometContext, idx: number): void {
+    if (!ctx.animate || ctx.dur <= 0) return;
+    g.style("opacity", 0)
+        .transition().delay(idx * ctx.stagger).duration(Math.max(1, ctx.dur * 0.6))
+        .style("opacity", 1);
+}
+
+function drawTrack(g: GSel, ctx: CometContext, x: number, y: number, w: number, h: number): void {
+    mark(g.append("rect") as unknown as AnySel, "nvt-track")
+        .attr("x", x).attr("y", y - h / 2)
+        .attr("width", Math.max(0, w)).attr("height", h)
+        .attr("rx", h / 2)
+        .attr("fill", ctx.hc.active ? ctx.hc.color : ctx.trackColor)
+        .attr("opacity", ctx.hc.active ? 0.35 : 1);
+}
+
+/** Target band by the dumbbell's own rule: both bounds bound for the row and the toggle on. */
+function drawBand(g: GSel, ctx: CometContext, row: CometRow, scale: Scale, chartLeft: number, chartWidth: number, y: number, half: number): void {
+    if (!ctx.showTargetRange || row.targetRangeLow === null || row.targetRangeHigh === null) return;
+    const clampX = (x: number): number => Math.max(chartLeft, Math.min(chartLeft + chartWidth, x));
+    const lo = clampX(chartLeft + scale(Math.min(row.targetRangeLow, row.targetRangeHigh)));
+    const hi = clampX(chartLeft + scale(Math.max(row.targetRangeLow, row.targetRangeHigh)));
+    const tgt = ctx.hc.active ? ctx.hc.color : ctx.targetColor;
+    mark(g.append("rect") as unknown as AnySel, "nvt-band")
+        .attr("x", lo).attr("y", y - half)
+        .attr("width", Math.max(0, hi - lo)).attr("height", half * 2)
+        .attr("rx", 3).attr("fill", tgt).attr("opacity", ctx.hc.active ? 0.3 : 0.15);
+    [lo, hi].forEach((x) => {
+        mark(g.append("line") as unknown as AnySel, "nvt-band")
+            .attr("x1", x).attr("x2", x).attr("y1", y - half).attr("y2", y + half)
+            .attr("stroke", tgt).attr("stroke-width", 1.5);
+    });
+}
+
+/** The Then reading: a neutral hollow ring, never direction-tinted. */
+function drawThen(g: GSel, ctx: CometContext, x: number, y: number, r: number): void {
+    mark(g.append("circle") as unknown as AnySel, "nvt-then")
+        .attr("cx", x).attr("cy", y).attr("r", r)
+        .attr("fill", ctx.hc.active ? ctx.hc.background : ctx.thenFill)
+        .attr("stroke", ctx.hc.active ? ctx.hc.color : ctx.thenRing)
+        .attr("stroke-width", 1.75);
+}
+
+/** The Now head: a bevelled direction-colour dot (flat solid in high contrast, no glow). */
+function drawHead(g: GSel, ctx: CometContext, idx: number, x: number, y: number, r: number, color: string): void {
+    let fill: string;
+    if (ctx.hc.active) {
+        fill = ctx.hc.color;
+    } else {
+        const id = `${ctx.prefix}head-${idx}`;
+        const grad = ctx.defs.append("radialGradient").attr("id", id)
+            .attr("cx", "35%").attr("cy", "30%").attr("r", "75%");
+        grad.append("stop").attr("offset", "0%").attr("stop-color", mix(color, "#ffffff", 0.35));
+        grad.append("stop").attr("offset", "55%").attr("stop-color", color);
+        grad.append("stop").attr("offset", "100%").attr("stop-color", mix(color, "#000000", 0.55));
+        mark(grad as unknown as AnySel);
+        fill = `url(#${id})`;
+    }
+    const head = mark(g.append("circle") as unknown as AnySel, "nvt-head")
+        .attr("cx", x).attr("cy", y).attr("r", r)
+        .attr("fill", fill)
+        .attr("stroke", ctx.hc.active ? ctx.hc.background : "#ffffff")
+        .attr("stroke-width", ctx.hc.active ? 1.5 : 1.5);
+    head.style("filter", ctx.hc.active ? "none" : ctx.glow(color));
+}
+
+/** Equal readings draw no tail, arrow or trail and invent no direction: a neutral head with the
+ *  Then ring OUTSIDE it (radius head + 2.5), so both readings stay visible. */
+function drawEqual(g: GSel, ctx: CometContext, idx: number, x: number, y: number, r: number, color: string): void {
+    drawThen(g, ctx, x, y, r + 2.5);
+    drawHead(g, ctx, idx, x, y, r, color);
+}
+
+/** Right-aligned "Then -> Now" columns share their x positions across rows (tabular numerals). */
+function widestValue(ctx: CometContext, pick: (row: CometRow) => string, style: TextStyle): number {
+    let widest = 0;
+    for (let i = 0; i < ctx.rows.length; i++) {
+        widest = Math.max(widest, ctx.measure(pick(ctx.rows[i]), style.size, style.family, style.weight));
+    }
+    return widest;
+}
+
+function categoryWidth(ctx: CometContext, capFraction: number): number {
+    const widest = widestValue(ctx, r => r.category, ctx.cat);
+    return Math.min(ctx.width * capFraction, Math.ceil(widest) + 8);
+}
+
+/** Shared gridlines + tick labels + axis titles, drawn for the plot region of a style. */
+function drawAxis(ctx: CometContext, chartLeft: number, chartWidth: number, rowsTop: number, rowsHeight: number, edge: number): (totalHeight: number) => void {
+    const chartRight = chartLeft + chartWidth;
+    const range: [number, number] = [edge, chartWidth - edge];
+    const shared = ctx.scaleFor(null, range);
+    let ticks: number[] = [];
+    if (ctx.showGridlines && ctx.sharedAxis) {
+        let lastRight = chartLeft - 8;
+        ticks = shared.ticks(6).filter(value => {
+            const x = chartLeft + shared(value);
+            const half = ctx.measure(ctx.fmt(value, ctx.rows[0]), 10.5, CAPTION_FAMILY, "600") / 2;
+            if (x - half < lastRight + 8 || x + half > chartRight) return false;
+            lastRight = x + half;
+            return true;
+        });
+        ticks.forEach(v => {
+            mark(ctx.svg.append("line") as unknown as AnySel, "axis-gridline")
+                .attr("x1", chartLeft + shared(v)).attr("x2", chartLeft + shared(v))
+                .attr("y1", rowsTop).attr("y2", rowsTop + rowsHeight)
+                .attr("stroke", ctx.gridColor).attr("stroke-width", 1)
+                .attr("opacity", ctx.hc.active ? 1 : 0.7);
+        });
+    }
+    // Tick labels and titles are appended last, so marks paint above the lines.
+    return (totalHeight: number): void => {
+        ticks.forEach(v => {
+            text(ctx.svg, ctx, ctx.fmt(v, ctx.rows[0]), chartLeft + shared(v), rowsTop + rowsHeight + 12,
+                { size: 10.5, weight: "600", family: CAPTION_FAMILY, color: ctx.tickColor }, "middle", true, "axis-tick-label");
+        });
+        if (ctx.showAxisTitles) {
+            if (ctx.xAxisTitle) {
+                text(ctx.svg, ctx, ctx.xAxisTitle, chartLeft + chartWidth / 2, totalHeight - ctx.axisTitleSize / 2 - 2,
+                    { size: ctx.axisTitleSize, weight: "600", family: CAPTION_FAMILY, color: ctx.axisTitleColor }, "middle", false, "axis-title x-axis-title");
+            }
+            if (ctx.yAxisTitle) {
+                const t = text(ctx.svg, ctx, ctx.yAxisTitle, -(rowsTop + rowsHeight / 2), 12,
+                    { size: ctx.axisTitleSize, weight: "600", family: CAPTION_FAMILY, color: ctx.axisTitleColor }, "middle", false, "axis-title y-axis-title");
+                t.attr("transform", "rotate(-90)");
+            }
+        }
+    };
+}
+
+/** The "not enough space" fallback, same wording and conditions as the dumbbell. */
+function notEnoughSpace(ctx: CometContext, clientHeightFree: number): false {
+    ctx.svg.append("title").text("Not enough space to show comparison");
+    if (ctx.width >= 180 && clientHeightFree >= 24) {
+        ctx.svg.append("text").attr("x", ctx.width / 2).attr("y", 18)
+            .attr("text-anchor", "middle").attr("font-size", "12px")
+            .attr("fill", ctx.hc.active ? ctx.hc.color : ctx.val.color).text("Not enough space");
+    }
+    return false;
+}
+
+// ── A: tapered comet ────────────────────────────────────────────────────────────
+
+export function renderTapered(ctx: CometContext, clientHeightFree: number): boolean {
+    const rows = ctx.rows;
+    const r = headRadius(ctx, "tapered");
+    const thenR = Math.max(3, Math.round(r * 0.6));
+    const rowH = rowHeight(ctx, "tapered");
+    const gap = 12;
+
+    const arrowText = "→";
+    const arrowW = ctx.measure(arrowText, ctx.val.size, ctx.val.family, "400");
+    const thenW = Math.ceil(widestValue(ctx, row => ctx.fmt(row.thenValue, row), ctx.then));
+    const nowW = Math.ceil(widestValue(ctx, row => ctx.fmt(row.nowValue, row), ctx.val));
+
+    const blockW = (withThen: boolean): number => withThen ? thenW + 4 + arrowW + 4 + nowW : nowW;
+    // Degrade in order: everything; drop the Then value (the ring and tooltip keep it); narrow the name.
+    let chosen: { catW: number; showThenValue: boolean; chartLeft: number; chartRight: number } | null = null;
+    for (const attempt of [{ frac: 0.35, then: true }, { frac: 0.35, then: false }, { frac: 0.25, then: false }]) {
+        const catW = categoryWidth(ctx, attempt.frac);
+        const chartLeft = MARGIN.left + catW + 8;
+        const chartRight = ctx.width - MARGIN.right - blockW(attempt.then) - gap;
+        chosen = { catW, showThenValue: attempt.then, chartLeft, chartRight };
+        if (chartRight - chartLeft >= MIN_CHART) break;
+    }
+    const { catW, showThenValue, chartLeft, chartRight } = chosen;
+    const chartWidth = chartRight - chartLeft;
+    if (chartWidth < MIN_CHART) return notEnoughSpace(ctx, clientHeightFree);
+
+    const rowsTop = MARGIN.top;
+    const edge = r + 3;
+    const xRange: [number, number] = [edge, chartWidth - edge];
+    const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge);
+
+    const nowRight = ctx.width - MARGIN.right;
+    const arrowX = nowRight - nowW - 4 - arrowW / 2;
+    const thenRight = nowRight - nowW - 4 - arrowW - 4;
+
+    rows.forEach((row, idx) => {
+        const y = rowsTop + idx * rowH;
+        const cy = rowH / 2;
+        const g = bindRowInteractions(ctx, row, y, rowH);
+        const col = ctx.colors(row);
+        const scale = ctx.scaleFor(row, xRange);
+        const thenX = chartLeft + scale(row.thenValue);
+        const nowX = chartLeft + scale(row.nowValue);
+
+        const label = text(g, ctx, row.category, MARGIN.left, cy, ctx.cat, "start", false, "nvt-cat");
+        ctx.fitLabel(label.node(), catW - 8);
+
+        drawTrack(g, ctx, chartLeft, cy, chartWidth, ctx.trackHeight);
+        drawBand(g, ctx, row, scale, chartLeft, chartWidth, cy, Math.max(r, ctx.trackHeight / 2 + 2));
+
+        if (row.change === 0) {
+            drawEqual(g, ctx, idx, nowX, cy, r, col.dir);
+        } else {
+            // Tail: a point at the Then x widening to the head at the Now x (either direction).
+            const half = r * 0.85;
+            mark(g.append("path") as unknown as AnySel, "nvt-tail")
+                .attr("d", `M${thenX} ${cy}L${nowX} ${cy - half}L${nowX} ${cy + half}Z`)
+                .attr("fill", ctx.hc.active ? ctx.hc.color : col.dir)
+                .attr("fill-opacity", ctx.hc.active ? 1 : 0.55);
+            drawThen(g, ctx, thenX, cy, thenR);
+            drawHead(g, ctx, idx, nowX, cy, r, col.dir);
+        }
+
+        // Right-aligned "Then -> Now" endpoint values.
+        if (showThenValue) {
+            text(g, ctx, ctx.fmt(row.thenValue, row), thenRight, cy, ctx.then, "end", true, "nvt-then-value");
+            text(g, ctx, arrowText, arrowX, cy,
+                { size: ctx.val.size, weight: "400", family: ctx.val.family, color: ctx.mutedInk }, "middle", false, "nvt-to");
+        }
+        text(g, ctx, ctx.fmt(row.nowValue, row), nowRight, cy, { ...ctx.val, color: col.nowInk }, "end", true, "nvt-now-value");
+        fadeIn(g, ctx, idx);
+    });
+    axisLabels(computeCometContentHeight("tapered", rows.length, ctx));
+    return true;
+}
+
+// ── B: arrow with change pill ───────────────────────────────────────────────────
+
+export function renderArrow(ctx: CometContext, clientHeightFree: number): boolean {
+    const rows = ctx.rows;
+    const r = headRadius(ctx, "arrow");
+    const thenR = Math.max(3, Math.round(r * 0.6));
+    const rowH = rowHeight(ctx, "arrow");
+    const headerH = arrowHeaderHeight(ctx);
+    const gap = 12;
+
+    const thenW = Math.ceil(widestValue(ctx, row => ctx.fmt(row.thenValue, row), ctx.then));
+    const nowW = Math.ceil(widestValue(ctx, row => ctx.fmt(row.nowValue, row), ctx.val));
+    const pillH = ctx.badge.size + 8;
+    const pillWidths = ctx.showBadge ? rows.map(row => {
+        const v = ctx.variance(row).varText;
+        return Math.max(40, Math.ceil(ctx.measure(v, ctx.badge.size, ctx.badge.family, ctx.badge.weight)) + 18);
+    }) : [];
+    const pillW = ctx.showBadge ? Math.max(...pillWidths) : 0;
+
+    const columnsW = (withThen: boolean): number =>
+        (ctx.showBadge ? pillW + gap : 0) + nowW + (withThen ? gap + thenW : 0);
+    let chosen: { catW: number; showThen: boolean; chartLeft: number; chartRight: number } | null = null;
+    for (const attempt of [{ frac: 0.35, then: true }, { frac: 0.35, then: false }, { frac: 0.25, then: false }]) {
+        const catW = categoryWidth(ctx, attempt.frac);
+        const chartLeft = MARGIN.left + catW + 8;
+        const chartRight = ctx.width - MARGIN.right - columnsW(attempt.then) - gap;
+        chosen = { catW, showThen: attempt.then, chartLeft, chartRight };
+        if (chartRight - chartLeft >= MIN_CHART) break;
+    }
+    const { catW, showThen, chartLeft, chartRight } = chosen;
+    const chartWidth = chartRight - chartLeft;
+    if (chartWidth < MIN_CHART) return notEnoughSpace(ctx, clientHeightFree);
+
+    // Column centres, from the right edge inward.
+    let cursor = ctx.width - MARGIN.right;
+    const pillX = ctx.showBadge ? cursor - pillW : cursor;
+    if (ctx.showBadge) cursor = pillX - gap;
+    const nowCx = cursor - nowW / 2;
+    cursor -= nowW;
+    const thenCx = showThen ? cursor - gap - thenW / 2 : 0;
+
+    const rowsTop = MARGIN.top + headerH;
+    const edge = r + 3;
+    const xRange: [number, number] = [edge, chartWidth - edge];
+
+    if (ctx.showLabels) {
+        const hs = { size: Math.max(6, ctx.endpointFontSize), weight: ctx.endpointBold ? "700" : "600", family: CAPTION_FAMILY, color: ctx.mutedInk };
+        const hy = MARGIN.top + headerH / 2;
+        const header = (label: string, cx: number, cls: string): void => {
+            text(ctx.svg, ctx, label, cx, hy, hs, "middle", false, cls).attr("letter-spacing", "0.08em");
+        };
+        if (showThen) header(ctx.thenLabel.toUpperCase(), thenCx, "nvt-col-head");
+        header(ctx.nowLabel.toUpperCase(), nowCx, "nvt-col-head");
+        if (ctx.showBadge) header("CHANGE", pillX + pillW / 2, "nvt-col-head");
+    }
+    const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge);
+
+    rows.forEach((row, idx) => {
+        const y = rowsTop + idx * rowH;
+        const cy = rowH / 2;
+        const g = bindRowInteractions(ctx, row, y, rowH);
+        const col = ctx.colors(row);
+        const scale = ctx.scaleFor(row, xRange);
+        const thenX = chartLeft + scale(row.thenValue);
+        const nowX = chartLeft + scale(row.nowValue);
+
+        const label = text(g, ctx, row.category, MARGIN.left, cy, ctx.cat, "start", false, "nvt-cat");
+        ctx.fitLabel(label.node(), catW - 8);
+
+        drawTrack(g, ctx, chartLeft, cy, chartWidth, ctx.trackHeight);
+        drawBand(g, ctx, row, scale, chartLeft, chartWidth, cy, Math.max(r, ctx.trackHeight / 2 + 2));
+
+        if (row.change === 0) {
+            drawEqual(g, ctx, idx, nowX, cy, r, col.dir);
+        } else {
+            const dx = nowX - thenX;
+            const s = dx >= 0 ? 1 : -1;
+            // The head is always at Now; when the move is no longer than the head, draw the head
+            // alone (never a backward shaft).
+            const headLen = Math.min(8, Math.abs(dx));
+            const stroke = ctx.hc.active ? ctx.hc.color : col.dir;
+            if (Math.abs(dx) > headLen) {
+                mark(g.append("line") as unknown as AnySel, "nvt-shaft")
+                    .attr("x1", thenX).attr("x2", nowX - s * Math.max(0, headLen - 2))
+                    .attr("y1", cy).attr("y2", cy)
+                    .attr("stroke", stroke).attr("stroke-width", 2).attr("stroke-linecap", "round");
+            }
+            mark(g.append("path") as unknown as AnySel, "nvt-arrowhead")
+                .attr("d", `M${nowX} ${cy}L${nowX - s * headLen} ${cy - 4.5}L${nowX - s * headLen} ${cy + 4.5}Z`)
+                .attr("fill", stroke);
+            drawThen(g, ctx, thenX, cy, thenR);
+        }
+
+        if (showThen) {
+            text(g, ctx, ctx.fmt(row.thenValue, row), thenCx, cy, ctx.then, "middle", true, "nvt-then-value");
+        }
+        text(g, ctx, ctx.fmt(row.nowValue, row), nowCx, cy, { ...ctx.val, color: col.nowInk }, "middle", true, "nvt-now-value");
+
+        if (ctx.showBadge) {
+            const w = pillW;
+            mark(g.append("rect") as unknown as AnySel, "nvt-pill")
+                .attr("x", pillX).attr("y", cy - pillH / 2).attr("width", w).attr("height", pillH).attr("rx", pillH / 2)
+                .attr("fill", ctx.hc.active ? ctx.hc.background : col.badgeDir)
+                .attr("fill-opacity", ctx.hc.active ? 1 : 0.14)
+                .attr("stroke", ctx.hc.active ? ctx.hc.color : col.badgeDir)
+                .attr("stroke-opacity", ctx.hc.active ? 1 : 0.6)
+                .attr("stroke-width", 1);
+            text(g, ctx, ctx.variance(row).varText, pillX + w / 2, cy,
+                { size: ctx.badge.size, weight: ctx.badge.weight, style: ctx.badge.style, decoration: ctx.badge.decoration, family: ctx.badge.family, color: col.badgeInk },
+                "middle", true, "nvt-pill-text");
+        }
+        fadeIn(g, ctx, idx);
+    });
+    axisLabels(computeCometContentHeight("arrow", rows.length, ctx));
+    return true;
+}
+
+// ── C: fading trail, stacked ────────────────────────────────────────────────────
+
+export function renderTrail(ctx: CometContext, clientHeightFree: number): boolean {
+    const rows = ctx.rows;
+    const r = headRadius(ctx, "trail");
+    const { nameH, trackBlockH } = stackedHeights(ctx);
+    const rowH = rowHeight(ctx, "trail");
+    const th = ctx.trackHeight + 2;
+
+    const chartLeft = MARGIN.left;
+    const chartWidth = ctx.width - MARGIN.left - MARGIN.right;
+    if (chartWidth < MIN_CHART) return notEnoughSpace(ctx, clientHeightFree);
+
+    const rowsTop = MARGIN.top;
+    const edge = r + 3;
+    const xRange: [number, number] = [edge, chartWidth - edge];
+    const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge);
+
+    rows.forEach((row, idx) => {
+        const y = rowsTop + idx * rowH;
+        const g = bindRowInteractions(ctx, row, y, rowH);
+        const col = ctx.colors(row);
+        const scale = ctx.scaleFor(row, xRange);
+        const thenX = chartLeft + scale(row.thenValue);
+        const nowX = chartLeft + scale(row.nowValue);
+        const nameY = nameH / 2;
+        const cy = nameH + 4 + trackBlockH / 2;
+
+        // Right side of the name line: change (bold, direction ink) then the muted "Then -> Now".
+        const change = ctx.showBadge ? ctx.variance(row).varText : "";
+        const pair = `${ctx.fmt(row.thenValue, row)} → ${ctx.fmt(row.nowValue, row)}`;
+        const changeW = change ? ctx.measure(change, ctx.badge.size, ctx.badge.family, ctx.badge.weight) : 0;
+        const pairSize = Math.max(8, ctx.then.size);
+        const pairW = ctx.measure(pair, pairSize, ctx.then.family, "600");
+        const nameMin = Math.min(ctx.width * 0.3, 90);
+        let showPair = true;
+        let rightW = changeW + (change ? 8 : 0) + pairW;
+        if (ctx.width - MARGIN.left - MARGIN.right - rightW - 12 < nameMin) {
+            showPair = false;
+            rightW = changeW;
+        }
+        const right = ctx.width - MARGIN.right;
+        const nameW = Math.max(0, right - MARGIN.left - rightW - 12);
+
+        const label = text(g, ctx, row.category, MARGIN.left, nameY, ctx.cat, "start", false, "nvt-cat");
+        ctx.fitLabel(label.node(), nameW);
+
+        const rt = text(g, ctx, "", right, nameY, { size: ctx.badge.size, weight: ctx.badge.weight, family: ctx.badge.family, color: col.badgeInk }, "end", true, "nvt-change");
+        if (change) {
+            const t1 = rt.append("tspan").text(change)
+                .attr("font-weight", ctx.badge.weight).attr("fill", ctx.hc.active ? ctx.hc.color : col.badgeInk);
+            mark(t1 as unknown as AnySel);
+        }
+        if (showPair) {
+            const t2 = rt.append("tspan").text(pair)
+                .attr("font-size", pairSize + "px").attr("font-weight", "600")
+                .attr("font-family", ctx.then.family)
+                .attr("fill", ctx.hc.active ? ctx.hc.color : ctx.mutedInk);
+            if (change) t2.attr("dx", 8);
+            mark(t2 as unknown as AnySel);
+        }
+
+        drawTrack(g, ctx, chartLeft, cy, chartWidth, th);
+        drawBand(g, ctx, row, scale, chartLeft, chartWidth, cy, Math.max(r, th / 2 + 2));
+
+        if (row.change === 0) {
+            drawEqual(g, ctx, idx, nowX, cy, r, col.dir);
+        } else {
+            // Neutral Then tick, then the trail from Then to Now (gradient runs Then -> Now, so it
+            // reads the same rising or falling).
+            mark(g.append("line") as unknown as AnySel, "nvt-then")
+                .attr("x1", thenX).attr("x2", thenX).attr("y1", cy - 6).attr("y2", cy + 6)
+                .attr("stroke", ctx.hc.active ? ctx.hc.color : ctx.thenRing).attr("stroke-width", 1.5);
+            let fill: string;
+            if (ctx.hc.active) {
+                fill = ctx.hc.color;
+            } else {
+                const id = `${ctx.prefix}trail-${idx}`;
+                const grad = ctx.defs.append("linearGradient").attr("id", id)
+                    .attr("gradientUnits", "userSpaceOnUse")
+                    .attr("x1", thenX).attr("y1", 0).attr("x2", nowX).attr("y2", 0);
+                grad.append("stop").attr("offset", 0).attr("stop-color", col.dir).attr("stop-opacity", 0);
+                grad.append("stop").attr("offset", 1).attr("stop-color", col.dir).attr("stop-opacity", 0.9);
+                mark(grad as unknown as AnySel);
+                fill = `url(#${id})`;
+            }
+            mark(g.append("rect") as unknown as AnySel, "nvt-trail")
+                .attr("x", Math.min(thenX, nowX)).attr("y", cy - th / 2)
+                .attr("width", Math.abs(nowX - thenX)).attr("height", th)
+                .attr("rx", th / 2).attr("fill", fill);
+            drawHead(g, ctx, idx, nowX, cy, r, col.dir);
+        }
+        fadeIn(g, ctx, idx);
+    });
+    axisLabels(computeCometContentHeight("trail", rows.length, ctx));
+    return true;
+}
+
+/** Dispatch on the resolved style. */
+export function renderComet(style: CometStyle, ctx: CometContext, clientHeightFree: number): boolean {
+    if (style === "arrow") return renderArrow(ctx, clientHeightFree);
+    if (style === "trail") return renderTrail(ctx, clientHeightFree);
+    return renderTapered(ctx, clientHeightFree);
+}
+
