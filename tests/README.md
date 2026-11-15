@@ -14,7 +14,19 @@ bash tests/control.sh                     # THE CONTROL: legacy baseline vs mark
 bash tests/mutation_check.sh              # can the baseline fail? two source mutations that must change 30/30 cases
 python3 tests/comet_tests.py              # Comet behaviour tests T04-T14
 bash tests/package_check.sh               # pbiviz package, package contents, shipped artefact restored
+python3 tests/pane_check.py               # PANE: format pane vs unchanged main, known additions excluded by name
+python3 tests/padding_tests.py            # Content padding tests P01-P07 (P01 builds the pre-change head 10d453e)
+bash tests/padding_mutations.sh           # can P02-P06 fail? one source mutation each
+python3 tests/padding_measure.py          # print the canvas and ink insets per mode / side / size
 ```
+
+## Content padding
+
+`contentPadding.top/right/bottom/left` (px, 0-64, default 0) is padding on the scroll container, which stays edge to edge inside `options.element` (cert 1180.2.5); the title and the chart svg sit inside it and the width handed to the renderers shrinks by left + right. Background, border and corner brackets stay at the visual's edge. A right-click in the inset lands on the scroll container, whose listener is the empty-space handler. 0 on every side writes no style at all, so a report without the object is byte-identical (P01).
+
+Starvation rule: when the requested padding leaves the content in a worse state than it has with no padding (Comet's dropped columns or fitted change text, or the Not-enough-space fallback in any mode), all four sides shrink by one factor, in eighths toward 0, to the largest padding that keeps the no-padding state. Axis tick thinning is width reflow, not a state.
+
+`pane_check.py` excludes exactly the Comet Mode/Style slices (and their Reset-to-default entries) and the Content padding card; `PANE_DROP_EXCLUSION=contentPadding` shows that card as the only remaining difference.
 
 ## The legacy baseline (`tests/baselines/`)
 
