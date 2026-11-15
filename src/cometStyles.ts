@@ -93,6 +93,10 @@ type AnySel = Selection<SVGElement, unknown, null, undefined>;
 
 export interface CometContext {
     svg: SvgSel;
+    /** Set by the renderer: how many layout degradations it took (Tapered/Arrow: the fallback attempt
+     *  index; Trail: rows whose pair was dropped or whose change text was fitted). The content padding
+     *  starvation rule compares it with the no-padding render. */
+    layoutLevel?: number;
     defs: DefsSel;
     /** Instance-unique id prefix, e.g. "nvt-c1-". */
     prefix: string;
@@ -468,11 +472,13 @@ export function renderTapered(ctx: CometContext, clientHeightFree: number): bool
     const blockGap = ctx.showLabels ? gap : 0;
     // Degrade in order: everything; drop the Then value (the ring and tooltip keep it); narrow the name.
     let chosen: { catW: number; showThenValue: boolean; chartLeft: number; chartRight: number } | null = null;
-    for (const attempt of [{ frac: 0.35, then: true }, { frac: 0.35, then: false }, { frac: 0.25, then: false }]) {
+    const taperedAttempts = [{ frac: 0.35, then: true }, { frac: 0.35, then: false }, { frac: 0.25, then: false }];
+    for (const [level, attempt] of taperedAttempts.entries()) {
         const catW = categoryWidth(ctx, attempt.frac);
         const chartLeft = MARGIN.left + catW + 8;
         const chartRight = ctx.width - MARGIN.right - blockW(attempt.then) - blockGap;
         chosen = { catW, showThenValue: attempt.then && ctx.showLabels, chartLeft, chartRight };
+        ctx.layoutLevel = level;
         if (chartRight - chartLeft >= MIN_CHART) break;
     }
     const { catW, showThenValue, chartLeft, chartRight } = chosen;
@@ -579,11 +585,13 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
     };
     const trailingGap = ctx.showBadge || ctx.showLabels ? gap : 0;
     let chosen: { catW: number; showThen: boolean; chartLeft: number; chartRight: number } | null = null;
-    for (const attempt of [{ frac: 0.35, then: true }, { frac: 0.35, then: false }, { frac: 0.25, then: false }]) {
+    const arrowAttempts = [{ frac: 0.35, then: true }, { frac: 0.35, then: false }, { frac: 0.25, then: false }];
+    for (const [level, attempt] of arrowAttempts.entries()) {
         const catW = categoryWidth(ctx, attempt.frac);
         const chartLeft = MARGIN.left + catW + 8;
         const chartRight = ctx.width - MARGIN.right - columnsW(attempt.then) - trailingGap;
         chosen = { catW, showThen: attempt.then && ctx.showLabels, chartLeft, chartRight };
+        ctx.layoutLevel = level;
         if (chartRight - chartLeft >= MIN_CHART) break;
     }
     const { catW, showThen, chartLeft, chartRight } = chosen;
@@ -751,8 +759,10 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
         if (showPair && avail - rightW - nameGap < nameMin) {
             showPair = false;
             rightW = changeW;
+            ctx.layoutLevel = (ctx.layoutLevel ?? 0) + 1;
         }
         if (change && avail - rightW - nameGap < nameMin) {
+            ctx.layoutLevel = (ctx.layoutLevel ?? 0) + 1;
             const allowed = Math.max(0, avail - nameMin - nameGap);
             change = fitChange(changeParts, allowed, t => w(t, ctx.badge));
             rightW = change ? w(change, ctx.badge) : 0;

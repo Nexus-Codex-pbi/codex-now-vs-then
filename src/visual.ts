@@ -21,7 +21,7 @@ import VisualTooltipDataItem = powerbi.extensibility.VisualTooltipDataItem;
 import ISandboxExtendedColorPalette = powerbi.extensibility.ISandboxExtendedColorPalette;
 import DataView = powerbi.DataView;
 
-import { VisualFormattingSettingsModel, alignSelfFor, textAlignFor } from "./settings";
+import { VisualFormattingSettingsModel, alignSelfFor, textAlignFor, CONTENT_PADDING_MAX } from "./settings";
 import { formatValue, clamp } from "./utils";
 import {
     resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight, CATEGORY_CAP,
@@ -48,6 +48,44 @@ import {
 import { settle, MOTION_MAX_MS } from "./shared/motion";
 import { applyHighContrast } from "./shared/highContrast";
 import { LicenseGate } from "./shared/licensing";
+
+// ─── Content padding: an inset of the content block (title + chart svg), applied as padding on the
+// scroll container, which itself stays edge to edge inside options.element (cert 1180.2.5: the root
+// carries no padding or margin, and a right-click in the inset lands on the scroll container, whose
+// contextmenu listener is the visual's empty-space handler). 0 on every side writes nothing, so a
+// saved report without the object renders exactly as before.
+type ContentPadding = { top: number; right: number; bottom: number; left: number };
+const PADDING_SIDES = ["top", "right", "bottom", "left"] as const;
+const ZERO_PADDING: ContentPadding = { top: 0, right: 0, bottom: 0, left: 0 };
+/** Starvation search resolution: padding yields in eighths of the requested value. */
+const PADDING_STEPS = 8;
+
+/** Number or numeric string -> integer px in [0, CONTENT_PADDING_MAX]; anything else (text, NaN,
+ *  ±Infinity, booleans, null) -> 0, the default. */
+function sanitizePadding(value: unknown): number {
+    const n = typeof value === "number" ? value
+        : (typeof value === "string" && value.trim() !== "" ? Number(value) : NaN);
+    if (!Number.isFinite(n)) return 0;
+    return Math.min(CONTENT_PADDING_MAX, Math.max(0, Math.round(n)));
+}
+
+function paddingIsZero(p: ContentPadding): boolean {
+    return p.top === 0 && p.right === 0 && p.bottom === 0 && p.left === 0;
+}
+
+function scalePadding(p: ContentPadding, step: number): ContentPadding {
+    const f = (v: number): number => Math.floor(v * step / PADDING_STEPS);
+    return { top: f(p.top), right: f(p.right), bottom: f(p.bottom), left: f(p.left) };
+}
+
+/** What the content looks like after a render: drawn or the Not-enough-space fallback, and for
+ *  Comet how many layout degradations (dropped columns / fitted text) the renderer took. */
+interface ContentState { rendered: boolean; level: number; fallbackText: boolean }
+
+/** Lower is better. A drawn chart beats the fallback; fewer degradations beat more. */
+function padScore(state: ContentState): number {
+    return state.rendered ? state.level : 1e6 + (state.fallbackText ? 0 : 1);
+}
 
 interface MetricRow {
     category: string;
@@ -153,6 +191,9 @@ export class Visual implements IVisual {
     private readonly cometInstance: number = nextCometInstance();
     private unsupportedRangeRows = 0;
 
+    /** The content padding applied by the last render (after clamping and the starvation rule). */
+    private contentPadding: ContentPadding = ZERO_PADDING;
+
     private readonly contextMenuHandler = (event: MouseEvent): void => {
         const element = event.target instanceof Element ? event.target.closest(".metric-row") : null;
         const row = element ? select(element).datum() as MetricRow : undefined;
@@ -172,13 +213,15 @@ export class Visual implements IVisual {
             if (this.lastUpdateOptions) this.update(this.lastUpdateOptions);
 
         }, "now-vs-then");
-        this.formattingSettingsService = new FormattingSettingsService();
         this.target = options.element;
         this.host = options.host;
         this.eventService = options.host.eventService;
         this.selectionManager = options.host.createSelectionManager();
         this.tooltipService = options.host.tooltipService;
         this.localizationManager = options.host.createLocalizationManager();
+        // The localization manager resolves displayNameKey only; no card before Content padding sets one,
+        // so every other pane label is exactly what it was.
+        this.formattingSettingsService = new FormattingSettingsService(this.localizationManager);
 
         this.scrollContainer = select(this.target)
             .append("div")
@@ -272,6 +315,7 @@ export class Visual implements IVisual {
             if (!cometCard.markStyle.value) cometCard.markStyle.value = cometCard.markStyle.items[0];
             if (!cometCard.cometStyle.value) cometCard.cometStyle.value = cometCard.cometStyle.items[0];
             cometCard.cometStyle.visible = resolveMarkStyle(cometCard.markStyle) === "comet";
+            const requestedPadding = this.resolveContentPadding();
 
             const width = Math.max(0, options.viewport.width);
             const height = Math.max(0, options.viewport.height);
@@ -322,6 +366,7 @@ export class Visual implements IVisual {
                 palette: this.host.colorPalette,
                 metadataObjects: dataView?.metadata?.objects,
             });
+            this.applyContentPadding(sc, requestedPadding);
 
             // Corner-bracket re-tint each update (created once in the constructor).
             applyCardSignature(this.cornerSignature, this.formattingSettings.cardSignature, {
@@ -360,7 +405,8 @@ export class Visual implements IVisual {
                     autoHex: neonColorFor(accentToken(theme), codex), hcActive: hc.active, hcColor: hc.color, mirror: true, muted: true,
                     flareHex: flareHexFor(codex),
                 });
-                this.renderEmpty(sc.clientWidth, sc.clientHeight, theme,
+                this.renderEmpty(Math.max(0, sc.clientWidth - requestedPadding.left - requestedPadding.right),
+                    Math.max(0, sc.clientHeight - requestedPadding.top - requestedPadding.bottom), theme,
                     rangeOverflow || this.unsupportedRangeRows > 0 ? "Visual_UnsupportedRange_All" : "Visual_EmptyState");
                 this.eventService.renderingFinished(options);
                 return;
@@ -437,30 +483,62 @@ export class Visual implements IVisual {
 
             // Let the browser allocate border and scrollbar space, including
             // the title's actual wrapped height, before measuring the plot.
-            let rendered: boolean;
-            let cometIncomplete = false;
-            if (resolveMarkStyle(this.formattingSettings.comparisonCard.markStyle) === "dumbbell") {
-                const contentH = this.computeContentHeight(rows);
-                this.svg.attr("height", contentH);
-                const drawWidth = sc.clientWidth;
-                this.svg.attr("width", drawWidth);
-                rendered = this.renderDumbbell(rows, drawWidth, shouldAnimate, showAxisTitles, xAxisTitleText, yAxisTitleText, theme, hc);
-            } else {
-                // Comet: the same rows, scales, formatters and interactions, drawn by cometStyles.ts.
-                const cometStyle = resolveCometStyle(this.formattingSettings.comparisonCard.cometStyle);
-                const drawWidth = sc.clientWidth;
-                const ctx = this.buildCometContext(rows, drawWidth, shouldAnimate, theme, hc);
-                this.svg.attr("height", computeCometContentHeight(cometStyle, rows.length, ctx));
-                this.svg.attr("width", drawWidth);
-                rendered = renderComet(cometStyle, ctx, sc.clientHeight - this.titleEl.offsetHeight);
-                // Comet only: the host marked the data as segmented, or the category cap was reached,
-                // so the rows received may not be all the rows there are.
-                cometIncomplete = !!dataView?.metadata?.segment
-                    || (this.categoricalCategories?.values?.length ?? 0) >= CATEGORY_CAP;
+            // Content padding narrows the width handed to the renderers; with no padding every
+            // measurement below is the one made before the setting existed.
+            const isDumbbell = resolveMarkStyle(this.formattingSettings.comparisonCard.markStyle) === "dumbbell";
+            const cometStyle = resolveCometStyle(this.formattingSettings.comparisonCard.cometStyle);
+            let renders = 0;
+            const renderAt = (p: ContentPadding): ContentState => {
+                if (renders++ > 0) this.resetSvg();
+                this.applyContentPadding(sc, p);
+                const innerWidth = (): number => Math.max(0, sc.clientWidth - p.left - p.right);
+                let drawn: boolean;
+                let level = 0;
+                if (isDumbbell) {
+                    const contentH = this.computeContentHeight(rows);
+                    this.svg.attr("height", contentH);
+                    const drawWidth = innerWidth();
+                    this.svg.attr("width", drawWidth);
+                    drawn = this.renderDumbbell(rows, drawWidth, shouldAnimate, showAxisTitles, xAxisTitleText, yAxisTitleText, theme, hc);
+                } else {
+                    // Comet: the same rows, scales, formatters and interactions, drawn by cometStyles.ts.
+                    const drawWidth = innerWidth();
+                    const ctx = this.buildCometContext(rows, drawWidth, shouldAnimate, theme, hc);
+                    this.svg.attr("height", computeCometContentHeight(cometStyle, rows.length, ctx));
+                    this.svg.attr("width", drawWidth);
+                    drawn = renderComet(cometStyle, ctx, this.contentFreeHeight());
+                    level = ctx.layoutLevel ?? 0;
+                }
+                return { rendered: drawn, level, fallbackText: !this.svg.select("text").empty() };
+            };
+            // Starvation rule: padding yields before the content does. When the requested padding
+            // leaves the content in a worse state (a dropped column, fitted text, the Not-enough-space
+            // fallback) than it has with no padding, all four sides shrink by the same factor, in
+            // eighths toward 0, to the largest padding that keeps the no-padding state.
+            const requested = requestedPadding;
+            let state = renderAt(requested);
+            if (padScore(state) > 0 && !paddingIsZero(requested)) {
+                const floor = padScore(renderAt(ZERO_PADDING));
+                if (padScore(state) > floor) {
+                    let lo = 0, hi = PADDING_STEPS;
+                    while (hi - lo > 1) {
+                        const mid = (lo + hi) >> 1;
+                        if (padScore(renderAt(scalePadding(requested, mid))) <= floor) lo = mid; else hi = mid;
+                    }
+                    state = renderAt(scalePadding(requested, lo));
+                } else {
+                    state = renderAt(requested);
+                }
             }
+            const rendered = state.rendered;
+            // Comet only: the host marked the data as segmented, or the category cap was reached,
+            // so the rows received may not be all the rows there are.
+            const cometIncomplete = !isDumbbell && (!!dataView?.metadata?.segment
+                || (this.categoricalCategories?.values?.length ?? 0) >= CATEGORY_CAP);
             if (!rendered) {
-                this.svg.attr("height", Math.max(0, sc.clientHeight - this.titleEl.offsetHeight));
-                this.svg.attr("width", sc.clientWidth);
+                const p = this.contentPadding;
+                this.svg.attr("height", Math.max(0, this.contentFreeHeight()));
+                this.svg.attr("width", Math.max(0, sc.clientWidth - p.left - p.right));
             }
             // 1180.2.4: rows left out for overflow are announced, never drawn as zero.
             if (this.unsupportedRangeRows > 0) this.appendRangeNotice();
@@ -470,6 +548,39 @@ export class Visual implements IVisual {
         } catch (e) {
             this.eventService.renderingFailed(options, String(e));
         }
+    }
+
+    /** Content padding from the pane, clamped; the clamped value is what the pane then shows. */
+    private resolveContentPadding(): ContentPadding {
+        const card = this.formattingSettings.contentPadding;
+        const p: ContentPadding = { ...ZERO_PADDING };
+        for (const side of PADDING_SIDES) {
+            p[side] = sanitizePadding(card[side].value);
+            card[side].value = p[side];
+        }
+        return p;
+    }
+
+    /** The inset lives on the scroll container (inside the root, which stays edge to edge). */
+    private applyContentPadding(sc: HTMLElement, p: ContentPadding): void {
+        this.contentPadding = p;
+        if (paddingIsZero(p)) sc.style.removeProperty("padding");
+        else sc.style.padding = `${p.top}px ${p.right}px ${p.bottom}px ${p.left}px`;
+    }
+
+    /** Height left for the chart under the title, inside the content padding. */
+    private contentFreeHeight(): number {
+        const sc = this.scrollContainer.node() as HTMLElement;
+        return sc.clientHeight - this.contentPadding.top - this.contentPadding.bottom - this.titleEl.offsetHeight;
+    }
+
+    /** The same clear update() makes, for a re-render inside one update (starvation rule). */
+    private resetSvg(): void {
+        this.svg.node()?.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
+        this.svg.selectAll("*").interrupt().on("mousemove mouseleave click keydown", null).remove();
+        this.svg.attr("width", 0).attr("height", 0);
+        this.gradientDefs = this.svg.append("defs") as unknown as
+            Selection<SVGDefsElement, unknown, null, undefined>;
     }
 
     private parseData(dataView: DataView): MetricRow[] {
@@ -1244,7 +1355,7 @@ export class Visual implements IVisual {
             + this.measureTextWidth(this.formatRowValue(row.nowValue, row), valFontSize, valueFontFamily, valueWeight) + 12);
         if (chartWidth < Math.max(dotRadius * 2 + 16, captionWidth, ...valueWidths)) {
             this.svg.append("title").text("Not enough space to show comparison");
-            if (width >= 180 && this.scrollContainer.node().clientHeight - this.titleEl.offsetHeight >= 24) {
+            if (width >= 180 && this.contentFreeHeight() >= 24) {
                 this.svg.append("text").attr("x", width / 2).attr("y", 18)
                     .attr("text-anchor", "middle").attr("font-size", "12px")
                     .attr("fill", valColor).text("Not enough space");

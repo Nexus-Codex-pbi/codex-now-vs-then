@@ -827,6 +827,40 @@
           }
         }
       }
+    },
+    "contentPadding": {
+      "properties": {
+        "top": {
+          "type": {
+            "numeric": true
+          },
+          "displayName": "Top",
+          "displayNameKey": "Visual_ContentPadding_Top"
+        },
+        "right": {
+          "type": {
+            "numeric": true
+          },
+          "displayName": "Right",
+          "displayNameKey": "Visual_ContentPadding_Right"
+        },
+        "bottom": {
+          "type": {
+            "numeric": true
+          },
+          "displayName": "Bottom",
+          "displayNameKey": "Visual_ContentPadding_Bottom"
+        },
+        "left": {
+          "type": {
+            "numeric": true
+          },
+          "displayName": "Left",
+          "displayNameKey": "Visual_ContentPadding_Left"
+        }
+      },
+      "displayName": "Content padding",
+      "displayNameKey": "Visual_ContentPadding"
     }
   },
   "dataViewMappings": [

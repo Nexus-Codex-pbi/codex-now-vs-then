@@ -461,6 +461,34 @@ class AxisSettingsCard extends FormattingSettingsCard {
     ];
 }
 
+// Content padding: insets the visual's content (title + chart) inside the visual. The root element
+// and the scroll container stay edge to edge (cert 1180.2.5); background, border and corner brackets
+// stay at the visual's edge. Default 0 on every side = the look every saved report has today.
+export const CONTENT_PADDING_MAX = 64;
+const paddingSlice = (name: string, key: string): formattingSettings.NumUpDown => new formattingSettings.NumUpDown({
+    name,
+    displayName: name.charAt(0).toUpperCase() + name.slice(1),
+    displayNameKey: key,
+    value: 0,
+    options: {
+        minValue: { type: powerbi.visuals.ValidatorType.Min, value: 0 },
+        maxValue: { type: powerbi.visuals.ValidatorType.Max, value: CONTENT_PADDING_MAX },
+        unitSymbol: "px",
+    },
+});
+
+class ContentPaddingCard extends FormattingSettingsCard {
+    top = paddingSlice("top", "Visual_ContentPadding_Top");
+    right = paddingSlice("right", "Visual_ContentPadding_Right");
+    bottom = paddingSlice("bottom", "Visual_ContentPadding_Bottom");
+    left = paddingSlice("left", "Visual_ContentPadding_Left");
+
+    name: string = "contentPadding";
+    displayName: string = "Content padding";
+    displayNameKey: string = "Visual_ContentPadding";
+    slices: Array<FormattingSettingsSlice> = [this.top, this.right, this.bottom, this.left];
+}
+
 export class VisualFormattingSettingsModel extends FormattingSettingsModel {
     cardSignature = new CardSignatureSettings();
     titleSettings = new TitleSettings();
@@ -492,11 +520,13 @@ export class VisualFormattingSettingsModel extends FormattingSettingsModel {
     }
 
     licence = new LicenceSettings();
+    contentPadding = new ContentPaddingCard();
 
     cards = [this.titleSettings, this.comparisonCard, this.labelCard, this.styleCard, this.axisCard, this.background,
         this.codexTheme,
         this.cardSignature,
         this.visualBorder,
+        this.contentPadding,
 
         this.licence
     ];
