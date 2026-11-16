@@ -4,10 +4,12 @@
   node tests/build.cjs && python3 tests/keep_bg_sheets.py
 
 Writes tests/screenshots/keep-colours-sheet.png and tests/screenshots/show-background-sheet.png. Each sheet is a
-grid: rows Light / Dark / Neon / High contrast, columns before / after for the Dumbbell and the Arrow comet.
-  keep colours: before = toggle off (today's guard), after = toggle on; every text colour set (names and hex).
-  background:   before = Show Background on, after = off; a saved Background Colour #123456, border and brackets on,
-                on a page painted #e8f0e0 (light) so a missing fill is visible.
+grid: rows (Automatic) / Light / Dark / Neon / High contrast, columns per mark (Dumbbell, Arrow comet):
+  keep colours: before = toggle off (today's guard), after = toggle on, on the light page #e8f0e0 and on the dark
+                page #101020; every text colour set (names and hex) and Track Color #f0f0f0.
+  background:   before = Show Background on, after = off on the light page #e8f0e0 (palette foreground #14141f)
+                and on the dark page #101020 (palette foreground #ffffff); a saved Background Colour #123456,
+                border and brackets on, so a missing fill is visible.
 """
 import base64
 import json
@@ -23,22 +25,24 @@ import keep_bg_tests as K  # noqa: E402
 HERE = Path(__file__).resolve().parent
 SHOTS = HERE / 'screenshots'
 W, H = 520, 330
-LOOKS = [('Light', 'light', {'mode': 'light'}), ('Dark', 'light', {'mode': 'dark'}),
+PAGES = {'light page': ('#e8f0e0', '#14141f'), 'dark page': ('#101020', '#ffffff')}
+LOOKS = [('Automatic', 'light', {}), ('Light', 'light', {'mode': 'light'}), ('Dark', 'light', {'mode': 'dark'}),
          ('Neon', 'light', {'mode': 'dark', 'neon': True}), ('High contrast', 'hc', {'mode': 'dark'})]
 MARKS = [('Dumbbell', 'dumbbell'), ('Arrow', 'arrow')]
 COLOURS = {'labelSettings': {'categoryColor': K.solid('Green'), 'valueColor': K.solid('#D13438'), 'thenColor': K.solid('Orange'),
                              'badgeColor': K.solid('#FFA500')},
+           'styleSettings': {'trackColor': K.solid('#f0f0f0')},
            'comparisonSettings': {'negativeColor': K.solid('Red'), 'neutralColor': K.solid('#008000')},
            'titleSettings': {'showTitle': True, 'titleText': 'Keep report colours', 'titleColor': K.solid('Red')}}
 BG = {'background': {'backgroundColor': K.solid('#123456'), 'transparency': 0}, 'visualBorder': {'show': True},
       'titleSettings': {'showTitle': True, 'titleText': 'Show Background'}}
 
 
-def shot(browser, objects, theme, page_bg=None):
+def shot(browser, objects, theme, page=None):
     cfg = render.deep_merge({'width': W, 'height': H, 'rows': K.FIX['normal'], 'objects': objects, 'strings': K.STRINGS},
                             render.THEMES[theme])
-    if page_bg and theme != 'hc':
-        cfg['pageBackground'] = page_bg
+    if page and theme != 'hc':
+        cfg['pageBackground'], cfg['paletteForeground'] = PAGES[page]
     context, page, errors = render.make_page(browser, W, H, K.BUNDLE)
     try:
         page.evaluate('c => NVT.mountVisual(c)', cfg)
@@ -68,21 +72,25 @@ def main():
     SHOTS.mkdir(exist_ok=True)
     with sync_playwright() as runner:
         browser = runner.chromium.launch(executable_path=render.CHROME, headless=True, args=['--no-sandbox'])
-        cols = [f'{m} - {w}' for m, _ in MARKS for w in ('before', 'after')]
+        steps = [('before, light page', False, 'light page'), ('after, light page', True, 'light page'),
+                 ('after, dark page', True, 'dark page')]
+        cols = [f'{m} - {w}' for m, _ in MARKS for w, _f, _p in steps]
         keep, bg = [], []
         for name, theme, codex in LOOKS:
             imgs_k, imgs_b = [], []
             for _label, mark in MARKS:
-                for flag in (False, True):
-                    o = render.deep_merge(render.deep_merge(K.MARKS[mark], COLOURS), {'codexTheme': dict(codex, keepReportColours=flag)})
-                    imgs_k.append(shot(browser, o, theme))
-                    o = render.deep_merge(render.deep_merge(K.MARKS[mark], BG), {'codexTheme': codex, 'background': {'show': not flag}})
-                    imgs_b.append(shot(browser, o, theme, page_bg='#e8f0e0'))
-            keep.append((name, imgs_k))
+                for _w, flag, page in steps:
+                    if codex:  # Keep report colours only exists under a forced mode
+                        o = render.deep_merge(render.deep_merge(K.MARKS[mark], COLOURS), {'codexTheme': dict(codex, keepReportColours=flag)})
+                        imgs_k.append(shot(browser, o, theme, page))
+                    o = render.deep_merge(render.deep_merge(K.MARKS[mark], BG), {'background': {'show': not flag}, **({'codexTheme': codex} if codex else {})})
+                    imgs_b.append(shot(browser, o, theme, page))
+            if codex:
+                keep.append((name, imgs_k))
             bg.append((name, imgs_b))
-        sheet(browser, 'Keep report colours: before = off, after = on (category Green, Now #D13438, Then Orange, badge #FFA500, title Red, negative Red, neutral #008000)',
+        sheet(browser, 'Keep report colours: before = off, after = on (category Green, Now #D13438, Then Orange, badge #FFA500, title Red, negative Red, neutral #008000, track #f0f0f0)',
               cols, keep, SHOTS / 'keep-colours-sheet.png')
-        sheet(browser, 'Show Background: before = on, after = off (saved Background Colour #123456, border on, page #e8f0e0)',
+        sheet(browser, 'Show Background: before = on, after = off (saved Background Colour #123456, border on; light page #e8f0e0, dark page #101020)',
               cols, bg, SHOTS / 'show-background-sheet.png')
         browser.close()
     print(json.dumps({'sheets': 2}))
