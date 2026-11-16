@@ -1,0 +1,48 @@
+# run 1 (B02 before strengthening): MB3 survived
+ 23:08:49 up 49 days,  8:34, 11 users,  load average: 18.86, 20.51, 22.99
+== MUTATION MB1-show-ignored (B01,B02)
+FAIL B01 ['dumbbell dark none: off still paints rgb(13, 13, 36)', 'dumbbell dark set: off still paints rgb(13, 13, 36)', 'dumbbell neon none: off still paints rgb(13, 13, 36)', 'dumbbell neon set: off still paints rgb(13
+FAIL B02 ['dumbbell light #123456: off paints rgb(18, 52, 86)', 'dumbbell light #123456: off ink rgb(232, 230, 255) is light, want dark', 'dumbbell dark #ffffff: off paints rgb(255, 255, 255)', 'dumbbell dark #ffffff: of
+0 passed, 2 failed
+== MUTATION MB2-show-off-in-hc (B03,B04)
+FAIL B03 ['dumbbell hc: high contrast fill changed rgb(0, 0, 0) -> rgba(0, 0, 0, 0)', 'tapered hc: high contrast fill changed rgb(0, 0, 0) -> rgba(0, 0, 0, 0)', 'arrow hc: high contrast fill changed rgb(0, 0, 0) -> rgba(
+FAIL B04 differs in ['dumbbell', 'tapered', 'arrow', 'trail']
+0 passed, 2 failed
+== MUTATION MB3-auto-ink-from-saved-colour (B02)
+1 passed, 0 failed
+MUTATION MB3-auto-ink-from-saved-colour: THE TESTS DID NOT NOTICE
+== MUTATION MB4-forced-off-takes-auto-ink (B01)
+FAIL B01 ['dumbbell dark none: DOM differs beyond the fill: [(\'  <div class="now-vs-then-scroll" style="width: 1024px; height: 560px; overflow: hidden auto; position: relative; box-sizing: border-box; background-color: 
+0 passed, 1 failed
+== MUTATION MB5-forced-off-still-paints (B01)
+FAIL B01 ['dumbbell dark none: off still paints rgb(13, 13, 36)', 'dumbbell dark set: off still paints rgb(13, 13, 36)', 'dumbbell neon none: off still paints rgb(13, 13, 36)', 'dumbbell neon set: off still paints rgb(13
+0 passed, 1 failed
+== MUTATION MB6-off-drops-border (B03)
+FAIL B03 ["dumbbell auto-light: border ['1px', 'solid', 'rgb(143, 138, 184)'] -> ['0px', 'none', 'rgb(0, 0, 0)']", "dumbbell auto-dark: border ['1px', 'solid', 'rgb(143, 138, 184)'] -> ['0px', 'none', 'rgb(0, 0, 0)']", "
+0 passed, 1 failed
+src clean after mutations
+
+real	3m30.291s
+user	2m50.074s
+sys	0m19.393s
+EXIT=1
+ 23:12:20 up 49 days,  8:37, 11 users,  load average: 23.19, 21.83, 23.03
+
+# B02 strengthened (unfilled-report DOM), B02 green:
+ 23:12:48 up 49 days,  8:38, 11 users,  load average: 25.37, 22.34, 23.16
+  B02 dumbbell page light fg #14141f saved #123456: on bg rgb(18, 52, 86) ink rgb(232, 230, 255); off bg rgba(0, 0, 0, 0) ink rgb(26, 26, 26)
+  B02 dumbbell page dark fg #ffffff saved #ffffff: on bg rgb(255, 255, 255) ink rgb(26, 26, 26); off bg rgba(0, 0, 0, 0) ink rgb(232, 230, 255)
+  B02 dumbbell page light fg #14141f saved #ffffff: on bg rgb(255, 255, 255) ink rgb(26, 26, 26); off bg rgba(0, 0, 0, 0) ink rgb(26, 26, 26)
+  B02 dumbbell page dark fg #ffffff saved #07071a: on bg rgb(7, 7, 26) ink rgb(232, 230, 255); off bg rgba(0, 0, 0, 0) ink rgb(232, 230, 255)
+PASS B02 Show Background off, Automatic: no fill; text tone from the host palette, not the saved Background Colour
+1 passed, 0 failed
+ 23:13:20 up 49 days,  8:38, 11 users,  load average: 22.84, 22.09, 23.05
+
+# run 2: MB3 alone
+ 23:13:26 up 49 days,  8:38, 11 users,  load average: 22.69, 22.07, 23.04
+== MUTATION MB3-auto-ink-from-saved-colour (B02)
+FAIL B02 ['dumbbell light #123456: off differs from the unfilled report beyond the fill:   <div class="now-vs-then-scroll" style="width: 1024px; height: 560px; overflow: hidden auto; position: relative; box-sizing: borde
+0 passed, 1 failed
+src clean after mutations
+EXIT=0
+ 23:14:05 up 49 days,  8:39, 11 users,  load average: 22.80, 22.07, 22.99

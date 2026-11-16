@@ -456,7 +456,14 @@ def b02(browser):
                 rig.mount(render.deep_merge(base, {'background': {'show': True}}), theme, palette_fg=fg)
                 on = rig.page.evaluate(PROBE)
                 rig.mount(render.deep_merge(base, {'background': {'show': False}}), theme, palette_fg=fg)
-                off = rig.page.evaluate(PROBE)
+                off, off_dom = rig.page.evaluate(PROBE), rig.dom()
+                # the same report with its fill invisible (transparency 100): what an unfilled report looks like on
+                # this page and palette. Off must equal it except for the fill line (the theme behind every token,
+                # not just the black/white rescue that readableInk applies to the category text).
+                rig.mount(render.deep_merge(base, {'background': {'transparency': 100}}), theme, palette_fg=fg)
+                d = lines_differing(rig.dom(), off_dom)
+                if d is None or not only_scroll_bg(d):
+                    bad.append(f'{mark} {theme} {saved}: off differs from the unfilled report beyond the fill: {(d or [["", ""]])[0][1][:160]}')
                 rgb = [int(v) for v in off['category'][4:-1].split(',')]
                 lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255
                 got = 'dark' if lum < 0.5 else 'light'

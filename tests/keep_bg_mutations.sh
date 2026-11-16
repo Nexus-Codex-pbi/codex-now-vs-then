@@ -38,6 +38,15 @@ mut MA4-direction-keep-ignored-dumbbell K01 $V 'const automaticDirection = (inkO
 mut MA5-direction-keep-ignored-comet K01 $V 'const automaticDirection = (inkOverride && !keepColours) || (row.direction === "positive"
                 ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositive,' 'const automaticDirection = inkOverride || (row.direction === "positive"
                 ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositive,'
+# B: Show Background
+mut MB1-show-ignored B01,B02 $V 'const fillOff = !this.isHighContrast && this.formattingSettings.background.show.value === false;' 'const fillOff = false;'
+mut MB2-show-off-in-hc B03,B04 $V 'const fillOff = !this.isHighContrast && this.formattingSettings.background.show.value === false;' 'const fillOff = this.formattingSettings.background.show.value === false;'
+mut MB3-auto-ink-from-saved-colour B02 $V '            autoTheme = fgHex
+' '            autoTheme = autoTheme !== undefined ? autoTheme : fgHex
+'
+mut MB4-forced-off-takes-auto-ink B01 $V 'return { css: "transparent", surfaceHex: codex.surfaceHex, theme: codex.theme, codex };' 'return { css: "transparent", surfaceHex: autoSurface, theme: autoTheme, codex };'
+mut MB5-forced-off-still-paints B01 $V 'return { css: "transparent", surfaceHex: codex.surfaceHex, theme: codex.theme, codex };' 'return { css: toRgba(codex.bgHex, codex.transparencyPct), surfaceHex: codex.surfaceHex, theme: codex.theme, codex };'
+mut MB6-off-drops-border B03 $V '            applyBorder(sc, this.formattingSettings.visualBorder, {' '            if (this.formattingSettings.background.show.value !== false) applyBorder(sc, this.formattingSettings.visualBorder, {'
 node "$HERE/build.cjs" > /dev/null 2>&1
 [ -z "$(git status --porcelain -- src)" ] && echo "src clean after mutations" || { echo "SRC DIRTY"; fail=1; }
 exit $fail

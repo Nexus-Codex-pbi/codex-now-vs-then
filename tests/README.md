@@ -18,8 +18,9 @@ python3 tests/pane_check.py               # PANE: format pane vs unchanged main,
 python3 tests/padding_tests.py            # Content padding tests P01-P07 (P01 builds the pre-change head 10d453e)
 bash tests/padding_mutations.sh           # can P02-P06 fail? one source mutation each
 python3 tests/padding_measure.py          # print the canvas and ink insets per mode / side / size
-python3 tests/keep_bg_tests.py            # C00 head control + Keep report colours K01-K03 (C00 builds d8742a2)
-bash tests/keep_bg_mutations.sh           # can K01-K03 fail? one source mutation each
+python3 tests/keep_bg_tests.py            # C00 head control, Keep report colours K01-K03, Show Background B01-B04
+bash tests/keep_bg_mutations.sh           # can K01-K03 / B01-B04 fail? one source mutation each (MA1-MA5, MB1-MB6)
+python3 tests/keep_bg_sheets.py           # the two review contact sheets (tests/screenshots/)
 python3 tests/schema_check.py             # capabilities vs d8742a2: only the listed properties added, order kept
 bash tests/comet_mutations.sh             # can the Comet tests T04-T24 fail? seven source mutations
 ```
@@ -27,6 +28,12 @@ bash tests/comet_mutations.sh             # can the Comet tests T04-T24 fail? se
 ## Keep report colours
 
 `codexTheme.keepReportColours` (bool, default false, shown only when Dark / Light / Neon is forced). A conditional-formatting rule result and a static swatch arrive on the same `metadata.objects` field, so the forced-mode guard (`forcedInk`) cannot exempt a rule; with the toggle on, every `forcedInk` site paints an explicitly set colour as set (`guardInk` in `src/visual.ts`), and an explicitly set direction colour no longer arms the readability guard on its text. Untouched defaults still take the mode ink; high contrast still wins. K01 attributes painted text colours to sites by giving the three sites of one render three different canonical colours (Green and #008000 are the same colour, so they never share a render). `host.js` can deliver per-category objects (`instanceObjects`, the wildcard-selector rule path) and a palette foreground (`paletteForeground`).
+
+## Show Background
+
+`background.show` (bool, default true) is the Background card's top-level toggle. Off (never under high contrast) paints no fill in any mode, including the legacy Style background; border, corner brackets, glow, the edge-to-edge root and the empty-space context menu stay. Ink with the fill off: a forced mode keeps its own ink and surface; Automatic takes its tone from the host palette (foreground lighter than background = dark tone, judged against the palette background), never from the saved Background Colour. A page coloured by hand (a dark canvas under a light report theme) is invisible to the visual: the palette background stays light, so the ink stays dark. B01-B04 cover it; `keep_bg_sheets.py` writes the two review contact sheets to `tests/screenshots/`.
+
+C00 builds d8742a2 (`KB_BASE_REF`) and compares DOM, PNG and host receipts (a right-click on empty space and a row click) for 2 fixtures x 4 marks x 6 looks x 2 colour sets x 4 variants (absent, keep false, show true, both); it also switches the properties the other way and requires differences, so it can see both. `pane_check.py --main-ref d8742a2` with `PANE_DROP_EXCLUSION=comparisonSettings.markStyle,comparisonSettings.cometStyle,contentPadding` shows the two added slices as the only exclusions against the branch head.
 
 Every mount in `keep_bg_tests.py` starts a new page realm: the Comet gradient ids count Visual instances, so a reused page gives different DOM for the same config.
 
