@@ -19,9 +19,11 @@ const NVT_HARNESS_SENTINEL = "NVT_HARNESS_SENTINEL_9f3c";
 
     // rows: [{category, now, then, sortOrder?, direction?, format?, low?, high?}] -> categorical dataView.
     // A measure column exists only when some row carries its key (the roles are optional).
-    function buildDataView(rows, objects, segment) {
+    // instanceObjects (optional): per-category objects, the wildcard-selector rule path (categories[0].objects[i]).
+    function buildDataView(rows, objects, segment, instanceObjects) {
         const categorySource = { displayName: 'Category', queryName: 't.category', roles: { category: true }, type: { text: true } };
         const categories = [{ source: categorySource, values: rows.map(r => r.category), identity: rows.map((r, i) => ({ index: i })) }];
+        if (instanceObjects) categories[0].objects = instanceObjects;
         const columns = [categorySource];
         const values = [];
         for (const [role, key, kind] of MEASURES) {
@@ -72,7 +74,7 @@ const NVT_HARNESS_SENTINEL = "NVT_HARNESS_SENTINEL_9f3c";
         const host = {
             colorPalette: {
                 isHighContrast: hc,
-                foreground: { value: hc ? '#ffffff' : '#14141f' },
+                foreground: { value: hc ? '#ffffff' : (config.paletteForeground || '#14141f') },
                 background: { value: hc ? '#000000' : page },
                 hyperlink: { value: '#ffff00' }, foregroundSelected: { value: '#ffff00' },
                 getColor: () => ({ value: '#0078d4' }),
@@ -129,7 +131,7 @@ const NVT_HARNESS_SENTINEL = "NVT_HARNESS_SENTINEL_9f3c";
         instances[hostId] = inst;
         inst.options = {
             type: 2, viewport: { width: config.width || 480, height: config.height || 260 },
-            dataViews: [buildDataView(config.rows, config.objects, config.segment)],
+            dataViews: [buildDataView(config.rows, config.objects, config.segment, config.instanceObjects)],
         };
         visual.update(inst.options);
         return true;
@@ -143,7 +145,7 @@ const NVT_HARNESS_SENTINEL = "NVT_HARNESS_SENTINEL_9f3c";
         inst.root.style.height = `${config.height}px`;
         inst.options = {
             type: 2, viewport: { width: config.width, height: config.height },
-            dataViews: [buildDataView(config.rows, config.objects, config.segment)],
+            dataViews: [buildDataView(config.rows, config.objects, config.segment, config.instanceObjects)],
         };
         inst.visual.update(inst.options);
     }

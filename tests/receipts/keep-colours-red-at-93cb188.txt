@@ -1,0 +1,28 @@
+ 22:04:38 up 49 days,  7:29, 11 users,  load average: 18.54, 19.84, 19.14
+build=0
+  K01 category: 72 site-renders; keep off replaced in 44; keep on differs from Automatic in 44
+  K01 now value: 54 site-renders; keep off replaced in 33; keep on differs from Automatic in 33
+  K01 then value: 54 site-renders; keep off replaced in 33; keep on differs from Automatic in 33
+  K01 badge: 54 site-renders; keep off replaced in 37; keep on differs from Automatic in 37
+  K01 endpoint label: 36 site-renders; keep off replaced in 22; keep on differs from Automatic in 22
+  K01 title: 72 site-renders; keep off replaced in 44; keep on differs from Automatic in 44
+  K01 positive: 54 site-renders; keep off replaced in 37; keep on differs from Automatic in 37
+  K01 negative: 54 site-renders; keep off replaced in 37; keep on differs from Automatic in 37
+  K01 neutral: 54 site-renders; keep off replaced in 37; keep on differs from Automatic in 37
+  K01 positive rule: 54 site-renders; keep off replaced in 37; keep on differs from Automatic in 37
+  K01 now value rule: 54 site-renders; keep off replaced in 0; keep on differs from Automatic in 0
+  K01 keep OFF (today's guard): 361/612 site-renders paint fewer texts in the set colour than Automatic
+  K01 not drawn as text in that mark (skipped, Automatic paints 0): [('badge', 'tapered'), ('endpoint label', 'tapered'), ('endpoint label', 'trail'), ('negative', 'tapered'), ('neutral', 'tapered'), ('now value', 'trail'), ('now value rule', 'trail'), ('positive', 'tapered'), ('positive rule', 'tapered'), ('then value', 'trail')]
+FAIL K01 361/612 site-renders lose the set colour with the toggle on: ['category dark dumbbell Green: on 0 auto 6', 'now value dark dumbbell Orange: on 0 auto 6', 'then value dark dumbbell Red: on 0 auto 6', 'category neon dumbbell Green: on 0 auto 6', 'now value neon dumbbell Orange: on 0 auto 6', 'then value neon dumbbell Red: on 0 auto 6']
+  K02 Green: off ['rgb(232, 230, 255)'] on ['rgb(232, 230, 255)']
+  K02 Orange: off ['rgb(232, 230, 255)'] on ['rgb(232, 230, 255)']
+  K02 Red: off ['rgb(232, 230, 255)'] on ['rgb(232, 230, 255)']
+FAIL K02 Now value on Dark with the toggle on: ["Green: ['rgb(232, 230, 255)']", "Orange: ['rgb(232, 230, 255)']", "Red: ['rgb(232, 230, 255)']"]
+  K03 28/28 hold
+PASS K03 Keep report colours: untouched defaults identical on/off (forced modes), Automatic identical on/off, high contrast wins
+1 passed, 2 failed
+
+real	5m57.173s
+user	2m14.965s
+sys	0m28.589s
+ 22:10:43 up 49 days,  7:36, 11 users,  load average: 33.84, 28.51, 23.18
