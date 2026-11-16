@@ -1,0 +1,16 @@
+934:        let trackColor = chrome(style.trackColor.value.value, surfaceTokens(theme).track, "#1c1c3a");
+1338:        let trackColor = chrome(style.trackColor.value.value, surfaceTokens(theme).track, "#1c1c3a");
+ 23:49:51 up 49 days,  9:15, 11 users,  load average: 22.77, 21.96, 22.20
+PASS K01 Keep report colours on: every guarded site keeps its set colour (static or rule, hex or name) in Dark, Neon, Light
+  K03 28/28 hold
+PASS K03 Keep report colours: untouched defaults identical on/off (forced modes), Automatic identical on/off, high contrast wins
+  K04 dumbbell dark #141432: off ['rgb(28, 28, 58)'] on ['rgb(20, 20, 50)']
+  K04 tapered dark #141432: off ['rgb(28, 28, 58)'] on ['rgb(20, 20, 50)']
+  K04 arrow dark #141432: off ['rgb(28, 28, 58)'] on ['rgb(20, 20, 50)']
+  K04 trail dark #141432: off ['rgb(28, 28, 58)'] on ['rgb(20, 20, 50)']
+  K04 keep OFF: guard replaced the set track in 24/24; keep ON wrong in 0/24
+PASS K04 Keep report colours on: a Track Color set by the report is kept verbatim in Dark, Neon, Light (toggle off: the guard replaces it)
+3 passed, 0 failed
+ 23:56:11 up 49 days,  9:21, 11 users,  load average: 29.70, 27.18, 24.64
+
+[exited with code 0]

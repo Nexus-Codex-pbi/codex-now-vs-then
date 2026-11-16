@@ -901,7 +901,7 @@ export class Visual implements IVisual {
                 : (userHex === sentinelHex ? modeDefaultHex : userHex);
         const chrome = (userHex: string, modeTokenHex: string, sentinelHex: string): string =>
             codex && codex.mode !== "auto"
-                ? forcedChrome(userHex, modeTokenHex, codex, userHex === sentinelHex)
+                ? (keepColours && userHex !== sentinelHex ? userHex : forcedChrome(userHex, modeTokenHex, codex, userHex === sentinelHex))
                 : (userHex === sentinelHex ? modeTokenHex : userHex);
 
         // Direction law: untouched defaults take the design colours, a user pick still wins.
@@ -1247,7 +1247,7 @@ export class Visual implements IVisual {
         // token. Passing Auto through forcedChrome would paint the sentinel.
         const chrome = (userHex: string, modeTokenHex: string, sentinelHex: string): string =>
             codex && codex.mode !== "auto"
-                ? forcedChrome(userHex, modeTokenHex, codex, userHex === sentinelHex)
+                ? (keepColours && userHex !== sentinelHex ? userHex : forcedChrome(userHex, modeTokenHex, codex, userHex === sentinelHex))
                 : (userHex === sentinelHex ? modeTokenHex : userHex);
 
         // Direction law (v2 design): increases lime, decreases magenta,
