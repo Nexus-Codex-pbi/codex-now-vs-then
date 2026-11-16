@@ -1,0 +1,20 @@
+ 22:46:32 up 49 days,  8:11, 11 users,  load average: 24.63, 22.96, 26.23
+build=0
+  C00 384/384 identical to d8742a2 (2 fixtures x 4 marks x 6 looks x 2 colour sets x 4 variants)
+  C00 teeth (must be > 0): {'keep-true': 22, 'show-false': 0} of 96 cases differ from d8742a2 with the properties switched
+FAIL C00 a switched property changed nothing anywhere (the control cannot see it): {'keep-true': 22, 'show-false': 0}
+  B01 0/24 hold
+FAIL B01 ['dumbbell dark none: off still paints rgb(13, 13, 36)', 'dumbbell dark set: off still paints rgb(13, 13, 36)', 'dumbbell neon none: off still paints rgb(13, 13, 36)', 'dumbbell neon set: off still paints rgb(13, 13, 36)', 'dumbbell light none: off still paints rgb(255, 255, 255)', 'dumbbell light set: off still paints rgb(255, 255, 255)']
+  B02 dumbbell page light fg #14141f saved #123456: on bg rgb(18, 52, 86) ink rgb(232, 230, 255); off bg rgb(18, 52, 86) ink rgb(232, 230, 255)
+  B02 dumbbell page dark fg #ffffff saved #ffffff: on bg rgb(255, 255, 255) ink rgb(26, 26, 26); off bg rgb(255, 255, 255) ink rgb(26, 26, 26)
+  B02 dumbbell page light fg #14141f saved #ffffff: on bg rgb(255, 255, 255) ink rgb(26, 26, 26); off bg rgb(255, 255, 255) ink rgb(26, 26, 26)
+  B02 dumbbell page dark fg #ffffff saved #07071a: on bg rgb(7, 7, 26) ink rgb(232, 230, 255); off bg rgb(7, 7, 26) ink rgb(232, 230, 255)
+FAIL B02 ['dumbbell light #123456: off paints rgb(18, 52, 86)', 'dumbbell light #123456: off ink rgb(232, 230, 255) is light, want dark', 'dumbbell dark #ffffff: off paints rgb(255, 255, 255)', 'dumbbell dark #ffffff: off ink rgb(26, 26, 26) is dark, want light', 'dumbbell light #ffffff: off paints rgb(255, 255, 255)', 'dumbbell dark #07071a: off paints rgb(7, 7, 26)']
+PASS B03 Show Background off: root edge to edge, border and brackets kept, right-click on empty space reaches the handler
+PASS B04 Show Background off under high contrast: DOM identical to on (high contrast unchanged)
+2 passed, 3 failed
+
+real	6m57.748s
+user	2m48.751s
+sys	0m33.589s
+ 22:53:37 up 49 days,  8:18, 11 users,  load average: 31.31, 25.22, 25.75

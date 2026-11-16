@@ -16,6 +16,7 @@ its tone from the host palette (foreground judged against background), not from 
 C00 builds $KB_BASE_REF (default d8742a2, the head this work started from) in a temporary worktree under
 $NVT_OUT/kb-base (removed afterwards) unless that bundle already exists, and requires DOM, PNG and host receipts
 identical to it with the two properties absent, explicitly false / true, and both.
+C00 also switches the properties the other way (keep true, show false) and requires differences (teeth).
 Each case prints `PASS Xnn` or `FAIL Xnn <reason>`; the last line is `N passed, M failed`; exit 1 on failure.
 """
 import itertools
@@ -234,6 +235,8 @@ COLOUR_SETS = {
 VARIANTS = {'absent': {}, 'keep-false': {'codexTheme': {'keepReportColours': False}},
             'show-true': {'background': {'show': True}},
             'both': {'codexTheme': {'keepReportColours': False}, 'background': {'show': True}}}
+# Teeth: the same comparison with the properties switched the other way must find differences.
+NEGATIVE = {'keep-true': {'codexTheme': {'keepReportColours': True}}, 'show-false': {'background': {'show': False}}}
 
 
 def interact(rig):
@@ -248,6 +251,7 @@ def c00(browser):
     base = Rig(browser, build_base())
     cur = Rig(browser, BUNDLE)
     n, bad = 0, []
+    neg = {k: 0 for k in NEGATIVE}
     try:
         for fx in ('normal', 'bands'):
             for mark, mobj in MARKS.items():
@@ -264,11 +268,17 @@ def c00(browser):
                             what = [k for k, a, b in zip(('dom', 'png', 'host'), want, got) if a != b]
                             if what:
                                 bad.append(f'{fx}/{mark}/{look}/{cs}/{v}: {"+".join(what)}')
+                        for v, vobj in NEGATIVE.items():
+                            cur.mount(render.deep_merge(objs, vobj), theme, rows=FIX[fx])
+                            if (cur.dom(), cur.png()) != want[:2]:
+                                neg[v] += 1
     finally:
         base.close()
         cur.close()
     print(f'  C00 {n - len(bad)}/{n} identical to {BASE_REF} (2 fixtures x 4 marks x 6 looks x 2 colour sets x 4 variants)')
+    print(f'  C00 teeth (must be > 0): {neg} of {n // len(VARIANTS)} cases differ from {BASE_REF} with the properties switched')
     check(not bad, f'{len(bad)} differ: {bad[:6]}')
+    check(all(neg.values()), f'a switched property changed nothing anywhere (the control cannot see it): {neg}')
 
 
 # ─── K: Keep report colours ────────────────────────────────────────────────────────────────────────────────────────
@@ -378,6 +388,138 @@ def k03(browser):
         rig.close()
     print(f'  K03 {n - len(bad)}/{n} hold')
     check(not bad, f'{bad[:6]}')
+
+
+# ─── B: Show Background ────────────────────────────────────────────────────────────────────────────────────────────
+TRANSPARENT = ('rgba(0, 0, 0, 0)', 'transparent')
+
+
+def lines_differing(a, b):
+    la, lb = a.splitlines(), b.splitlines()
+    if len(la) != len(lb):
+        return None
+    return [(x, y) for x, y in zip(la, lb) if x != y]
+
+
+def only_scroll_bg(diff):
+    """True when every differing line is the scroll container and differs only in its background-color."""
+    import re
+    for x, y in diff:
+        if 'now-vs-then-scroll' not in x:
+            return False
+        strip = lambda s: re.sub(r'background-color: [^;]+;', 'background-color: X;', s)  # noqa: E731
+        if strip(x) != strip(y):
+            return False
+    return True
+
+
+@case('B01', 'Show Background off, forced Dark / Neon / Light: no fill; everything else (border, brackets, glow, ink) identical to on')
+def b01(browser):
+    rig = Rig(browser, BUNDLE)
+    n, bad = 0, []
+    try:
+        for mark in MARKS:
+            for mname, codex in FORCED.items():
+                for cs in ('none', 'set'):
+                    base = render.deep_merge(render.deep_merge(render.deep_merge(MARKS[mark], COLOUR_SETS[cs]), TITLE),
+                                             {'codexTheme': codex, 'cardSignature': {'show': True}})
+                    rig.mount(render.deep_merge(base, {'background': {'show': True}}))
+                    on_dom, on_probe = rig.dom(), rig.page.evaluate(PROBE)
+                    rig.mount(render.deep_merge(base, {'background': {'show': False}}))
+                    off_dom, off_probe = rig.dom(), rig.page.evaluate(PROBE)
+                    n += 1
+                    d = lines_differing(on_dom, off_dom)
+                    if off_probe['bg'] not in TRANSPARENT:
+                        bad.append(f'{mark} {mname} {cs}: off still paints {off_probe["bg"]}')
+                    elif on_probe['bg'] in TRANSPARENT:
+                        bad.append(f'{mark} {mname} {cs}: on paints nothing (vacuous)')
+                    elif d is None or not d or not only_scroll_bg(d):
+                        bad.append(f'{mark} {mname} {cs}: DOM differs beyond the fill: {(d or [])[:1]}')
+    finally:
+        rig.close()
+    print(f'  B01 {n - len(bad)}/{n} hold')
+    check(not bad, f'{bad[:6]}')
+
+
+@case('B02', 'Show Background off, Automatic: no fill; text tone from the host palette, not the saved Background Colour')
+def b02(browser):
+    rig = Rig(browser, BUNDLE)
+    bad, lines = [], []
+    try:
+        # (page theme, palette foreground, saved background colour, expected category ink tone with the fill off)
+        combos = [('light', '#14141f', '#123456', 'dark'), ('dark', '#ffffff', '#ffffff', 'light'),
+                  ('light', '#14141f', '#ffffff', 'dark'), ('dark', '#ffffff', '#07071a', 'light')]
+        for mark in MARKS:
+            for theme, fg, saved, tone in combos:
+                base = render.deep_merge(render.deep_merge(MARKS[mark], TITLE),
+                                         {'background': {'backgroundColor': solid(saved), 'transparency': 0}})
+                rig.mount(render.deep_merge(base, {'background': {'show': True}}), theme, palette_fg=fg)
+                on = rig.page.evaluate(PROBE)
+                rig.mount(render.deep_merge(base, {'background': {'show': False}}), theme, palette_fg=fg)
+                off = rig.page.evaluate(PROBE)
+                rgb = [int(v) for v in off['category'][4:-1].split(',')]
+                lum = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]) / 255
+                got = 'dark' if lum < 0.5 else 'light'
+                lines.append(f'{mark} page {theme} fg {fg} saved {saved}: on bg {on["bg"]} ink {on["category"]}; off bg {off["bg"]} ink {off["category"]}')
+                if off['bg'] not in TRANSPARENT:
+                    bad.append(f'{mark} {theme} {saved}: off paints {off["bg"]}')
+                if got != tone:
+                    bad.append(f'{mark} {theme} {saved}: off ink {off["category"]} is {got}, want {tone}')
+    finally:
+        rig.close()
+    for line in lines[:4]:
+        print('  B02', line)
+    check(not bad, f'{bad[:6]}')
+
+
+@case('B03', 'Show Background off: root edge to edge, border and brackets kept, right-click on empty space reaches the handler')
+def b03(browser):
+    rig = Rig(browser, BUNDLE)
+    bad = []
+    try:
+        for mark in MARKS:
+            for look, (theme, codex) in LOOKS.items():
+                base = render.deep_merge(render.deep_merge(MARKS[mark], {'visualBorder': {'show': True}, 'cardSignature': {'show': True}}),
+                                         {'codexTheme': codex} if codex else {})
+                res = {}
+                for show in (True, False):
+                    rig.mount(render.deep_merge(base, {'background': {'show': show}}), theme)
+                    p = rig.page.evaluate(PROBE)
+                    brackets = rig.page.evaluate("() => document.querySelectorAll('#host [class*=signature], #host [class*=bracket]').length")
+                    rc = rig.page.evaluate(RIGHT_CLICK, [3, 3])
+                    res[show] = (p, brackets, rc)
+                (p1, b1, r1), (p0, b0, r0) = res[True], res[False]
+                tag = f'{mark} {look}'
+                if p0['rootPadding'] != '0px' or p0['rootMargin'] != '0px' or p0['root'] != p0['sc']:
+                    bad.append(f'{tag}: root not edge to edge {p0["rootPadding"]} {p0["root"]} {p0["sc"]}')
+                if p0['border'][:2] != p1['border'][:2] or (look != 'hc' and p0['border'][0] == '0px'):
+                    bad.append(f'{tag}: border {p1["border"]} -> {p0["border"]}')
+                if b0 != b1 or (look != 'hc' and b0 == 0):
+                    bad.append(f'{tag}: brackets {b1} -> {b0}')
+                if r0['menus'] != r1['menus'] or len(r0['menus']) != 1:
+                    bad.append(f'{tag}: right-click {r1} -> {r0}')
+                if look == 'hc' and p0['bg'] != p1['bg']:
+                    bad.append(f'{tag}: high contrast fill changed {p1["bg"]} -> {p0["bg"]}')
+    finally:
+        rig.close()
+    check(not bad, f'{bad[:6]}')
+
+
+@case('B04', 'Show Background off under high contrast: DOM identical to on (high contrast unchanged)')
+def b04(browser):
+    rig = Rig(browser, BUNDLE)
+    bad = []
+    try:
+        for mark in MARKS:
+            doms = []
+            for show in (True, False):
+                rig.mount(render.deep_merge(render.deep_merge(MARKS[mark], COLOUR_SETS['set']), {'background': {'show': show}}), 'hc')
+                doms.append(rig.dom())
+            if doms[0] != doms[1]:
+                bad.append(mark)
+    finally:
+        rig.close()
+    check(not bad, f'differs in {bad}')
 
 
 def main():
