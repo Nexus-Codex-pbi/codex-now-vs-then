@@ -1,0 +1,75 @@
+ 00:22:31 up 49 days,  9:47, 11 users,  load average: 28.12, 26.30, 25.27
+== MUTATION MA1-keep-ignored (K01,K02)
+FAIL K01 213/612 site-renders lose the set colour with the toggle on: ['category dark dumbbell Green: on 0 auto 6', 'now value dark dumbbell Orange: on 0 auto 6', 'then value dark dumbbell Red: on 0 auto 6', 'category ne
+FAIL K02 Now value on Dark with the toggle on: ["Green: ['rgb(232, 230, 255)']", "Orange: ['rgb(232, 230, 255)']", "Red: ['rgb(232, 230, 255)']"]
+0 passed, 2 failed
+== MUTATION MA2-keep-in-auto-only (K01)
+FAIL K01 361/612 site-renders lose the set colour with the toggle on: ['category dark dumbbell Green: on 0 auto 6', 'now value dark dumbbell Orange: on 0 auto 6', 'then value dark dumbbell Red: on 0 auto 6', 'category ne
+0 passed, 1 failed
+== MUTATION MA3-keep-takes-defaults (K03)
+FAIL K03 ['default dumbbell dark', 'default dumbbell neon', 'default dumbbell light', 'default tapered dark', 'default tapered neon', 'default tapered light']
+0 passed, 1 failed
+== MUTATION MA4-direction-keep-ignored-dumbbell (K01)
+FAIL K01 52/612 site-renders lose the set colour with the toggle on: ['positive dark dumbbell Green: on 0 auto 6', 'negative dark dumbbell Orange: on 0 auto 4', 'neutral dark dumbbell Red: on 6 auto 8', 'positive neon du
+0 passed, 1 failed
+== MUTATION MA5-direction-keep-ignored-comet (K01)
+FAIL K01 96/612 site-renders lose the set colour with the toggle on: ['positive dark arrow Green: on 0 auto 3', 'negative dark arrow Orange: on 0 auto 2', 'neutral dark arrow Red: on 0 auto 1', 'positive neon arrow Green
+0 passed, 1 failed
+== MUTATION MB1-show-ignored (B01,B02)
+FAIL B01 108 findings: ['page-light dumbbell dark: off still paints rgb(13, 13, 36)', "page-light dumbbell dark: tracks [{'c': 'rgb(28, 28, 58)', 'a': 1}] != Automatic off [{'c': 'rgb(226, 228, 239)', 'a': 1}]", "page-li
+FAIL B02 ['dumbbell light #123456: off differs from the unfilled report beyond the fill:   <div class="now-vs-then-scroll" style="width: 1024px; height: 560px; overflow: hidden auto; position: relative; box-sizing: borde
+0 passed, 2 failed
+== MUTATION MB2-show-off-in-hc (B03,B04)
+FAIL B03 ['dumbbell hc: high contrast fill changed rgb(0, 0, 0) -> rgba(0, 0, 0, 0)', 'tapered hc: high contrast fill changed rgb(0, 0, 0) -> rgba(0, 0, 0, 0)', 'arrow hc: high contrast fill changed rgb(0, 0, 0) -> rgba(
+FAIL B04 differs in ['dumbbell', 'tapered', 'arrow', 'trail']
+0 passed, 2 failed
+== MUTATION MB3-auto-ink-from-saved-colour (B02)
+FAIL B02 ['dumbbell light #123456: off differs from the unfilled report beyond the fill:   <div class="now-vs-then-scroll" style="width: 1024px; height: 560px; overflow: hidden auto; position: relative; box-sizing: borde
+0 passed, 1 failed
+== MUTATION MB4-forced-off-keeps-mode-ink (B01,B05)
+FAIL B01 108 findings: ["page-light dumbbell dark: tracks [{'c': 'rgb(20, 20, 31)', 'a': 1}] != Automatic off [{'c': 'rgb(200, 207, 195)', 'a': 1}]", "page-light dumbbell dark: grid [{'c': 'rgb(20, 20, 31)', 'a': 0.7}] !
+FAIL B05 42 findings in 24 combinations: ["page-light dark dumbbell: text '1.3K' rgb(232, 230, 255) 1.05:1", 'page-light dark dumbbell: ring fill rgb(13, 13, 36) is not the page #e8f0e0', "page-light dark tapered: text '
+0 passed, 2 failed
+== MUTATION MB5-forced-off-still-paints (B01,B05)
+FAIL B01 24 findings: ['page-light dumbbell dark: off still paints rgb(13, 13, 36)', 'page-light dumbbell neon: off still paints rgb(13, 13, 36)', 'page-light dumbbell light: off still paints rgb(255, 255, 255)', 'page-l
+FAIL B05 24 findings in 24 combinations: ['page-light dark dumbbell: paints rgb(13, 13, 36)', 'page-light dark tapered: paints rgb(13, 13, 36)', 'page-light dark arrow: paints rgb(13, 13, 36)', 'page-light dark trail: pa
+0 passed, 2 failed
+== MUTATION MB6-off-drops-border (B03)
+FAIL B03 ["dumbbell auto-light: border ['1px', 'solid', 'rgb(143, 138, 184)'] -> ['0px', 'none', 'rgb(0, 0, 0)']", "dumbbell auto-dark: border ['1px', 'solid', 'rgb(143, 138, 184)'] -> ['0px', 'none', 'rgb(0, 0, 0)']", "
+0 passed, 1 failed
+== MUTATION MC1-forced-off-ink-judged-on-codex-surface (B05)
+1 passed, 0 failed
+MUTATION MC1-forced-off-ink-judged-on-codex-surface: THE TESTS DID NOT NOTICE
+== MUTATION MC2-no-page-chrome-lift (B05)
+FAIL B05 64 findings in 32 combinations: ['page-light auto dumbbell: track rgb(226, 228, 239) 1.08:1', 'page-light auto dumbbell: gridline rgba(124, 58, 237, 0.16) 1.17:1', 'page-light auto tapered: track rgb(226, 228, 2
+0 passed, 1 failed
+== MUTATION MC3-marks-take-page-theme (B01)
+FAIL B01 12 findings: ["page-light dumbbell dark: marks/accents [(['stop', 'rgb(109, 179, 128)'], ['stop', 'rgb(179, 255, 117)'])] != the mode with the fill on", "page-light dumbbell neon: marks/accents [(['stop', 'rgb(1
+0 passed, 1 failed
+== MUTATION MC4-direction-text-keeps-mode-colour-comet (B01)
+FAIL B01 18 findings: ["page-light arrow dark: pills [['rgb(138, 255, 43)', 'rgb(138, 255, 43)']] != Automatic off [['rgb(31, 138, 59)', 'rgb(31, 138, 59)']]", "page-light arrow dark: text [(('+0.0%', 'rgb(0, 0, 0)'), ('
+0 passed, 1 failed
+== MUTATION MC4b-direction-text-keeps-mode-colour-dumbbell (B01)
+FAIL B01 12 findings: ["page-light dumbbell dark: pills [['rgb(138, 255, 43)', 'none']] != Automatic off [['rgb(31, 138, 59)', 'none']]", "page-light dumbbell dark: text [(('Now', 'rgb(0, 0, 0)'), ('Now', 'rgb(200, 29, 1
+0 passed, 1 failed
+== MUTATION MC5-neutral-mark-from-page (B01)
+FAIL B01 6 findings: ["page-light dumbbell dark: marks/accents [(['stop', 'rgb(142, 144, 140)'], ['stop', 'rgb(184, 184, 191)'])] != the mode with the fill on", "page-light dumbbell neon: marks/accents [(['stop', 'rgb(14
+0 passed, 1 failed
+== MUTATION MC6-brackets-take-page-theme (B01)
+FAIL B01 8 findings: ["page-light dumbbell dark: marks/accents [(['sig', 'rgb(0, 217, 255) rgb(0, 0, 0) rgb(0, 0, 0) rgb(0, 217, 255)', 'none', 'none'], ['sig', 'rgb(0, 217, 255) rgb(0, 0, 0) rgb(0, 0, 0) rgb(0, 217, 255
+0 passed, 1 failed
+== MUTATION MC7-off-under-hc (B04)
+FAIL B04 differs in ['dumbbell', 'tapered', 'arrow', 'trail']
+0 passed, 1 failed
+== MUTATION MK1-track-keep-ignored-comet (K04)
+FAIL K04 18/24: ["tapered dark #141432: on ['rgb(28, 28, 58)'] want rgb(20, 20, 50)", "tapered dark #16163a: on ['rgb(28, 28, 58)'] want rgb(22, 22, 58)", "tapered neon #141432: on ['rgb(28, 28, 58)'] want rgb(20, 20, 50
+0 passed, 1 failed
+== MUTATION MK2-track-keep-ignored-dumbbell (K04)
+FAIL K04 6/24: ["dumbbell dark #141432: on ['rgb(28, 28, 58)'] want rgb(20, 20, 50)", "dumbbell dark #16163a: on ['rgb(28, 28, 58)'] want rgb(22, 22, 58)", "dumbbell neon #141432: on ['rgb(28, 28, 58)'] want rgb(20, 20, 
+0 passed, 1 failed
+== MUTATION MK3-track-keep-takes-sentinel (K04,K03)
+FAIL K03 ['default tapered light', 'default arrow light', 'default trail light']
+1 passed, 1 failed
+src clean after mutations
+EXIT=1 secs=2047
+ 00:56:38 up 49 days, 10:21, 11 users,  load average: 24.73, 28.62, 28.45
