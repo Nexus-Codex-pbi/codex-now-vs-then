@@ -390,6 +390,46 @@ def k03(browser):
     check(not bad, f'{bad[:6]}')
 
 
+# Track colours that fail the forced guard (< 1.3:1 against that mode's surface), so the guard replaces them today.
+LOW_TRACK = {'dark': ['#141432', '#16163a'], 'neon': ['#141432', '#16163a'], 'light': ['#f2f2f2', '#fafafa']}
+TRACKS_JS = """() => Array.from(document.querySelectorAll('#host g.metric-row rect')).filter(r => {
+  const cls = r.getAttribute('class') || ''; const cs = getComputedStyle(r);
+  return /nvt-track/.test(cls) || (!cls && cs.opacity === '1' && /^rgb\\(/.test(cs.fill)); }).map(r => getComputedStyle(r).fill)"""
+
+
+@case('K04', 'Keep report colours on: a Track Color set by the report is kept verbatim in Dark, Neon, Light (toggle off: the guard replaces it)')
+def k04(browser):
+    rig = Rig(browser, BUNDLE)
+    n, bad, replaced_off, lines = 0, [], 0, []
+    try:
+        for mark in MARKS:
+            for mname, codex in FORCED.items():
+                for colour in LOW_TRACK[mname]:
+                    want = 'rgb({}, {}, {})'.format(*hex_rgb(colour))
+                    got = {}
+                    for keep in (None, True, False):
+                        cx = dict(codex, **({'keepReportColours': keep} if keep is not None else {}))
+                        rig.mount(render.deep_merge(MARKS[mark], {'styleSettings': {'trackColor': solid(colour)}, 'codexTheme': cx}))
+                        got[keep] = rig.page.evaluate(TRACKS_JS)
+                    if not got[True]:
+                        continue  # this mark draws no track
+                    n += 1
+                    if set(got[None]) != {want}:
+                        replaced_off += 1
+                    if got[False] != got[None]:
+                        bad.append(f'{mark} {mname} {colour}: keep false {sorted(set(got[False]))} != absent {sorted(set(got[None]))}')
+                    if set(got[True]) != {want}:
+                        bad.append(f'{mark} {mname} {colour}: on {sorted(set(got[True]))} want {want}')
+                    lines.append(f'{mark} {mname} {colour}: off {sorted(set(got[None]))} on {sorted(set(got[True]))}')
+    finally:
+        rig.close()
+    for line in lines[::6]:
+        print('  K04', line)
+    print(f'  K04 keep OFF: guard replaced the set track in {replaced_off}/{n}; keep ON wrong in {len([b for b in bad if ": on " in b])}/{n}')
+    check(n > 0, 'no mark drew a track (vacuous)')
+    check(not bad, f'{len(bad)}/{n}: {bad[:6]}')
+
+
 # ─── B: Show Background ────────────────────────────────────────────────────────────────────────────────────────────
 TRANSPARENT = ('rgba(0, 0, 0, 0)', 'transparent')
 
@@ -399,6 +439,15 @@ def lines_differing(a, b):
     if len(la) != len(lb):
         return None
     return [(x, y) for x, y in zip(la, lb) if x != y]
+
+
+def only_chrome_colour(x, y):
+    """A track rect or a gridline whose only difference is its fill / stroke colour."""
+    import re
+    if not (('axis-gridline' in x) or ('<rect' in x and ('nvt-track' in x or 'class=' not in x))):
+        return False
+    strip = lambda s: re.sub(r'(fill|stroke)="[^"]+"', r'\1="X"', s)  # noqa: E731
+    return strip(x) == strip(y)
 
 
 def only_scroll_bg(diff):
@@ -413,32 +462,176 @@ def only_scroll_bg(diff):
     return True
 
 
-@case('B01', 'Show Background off, forced Dark / Neon / Light: no fill; everything else (border, brackets, glow, ink) identical to on')
+# Pages for the fill-off cases: the light page the owner's sheet showed the failure on, and a dark page. The host
+# palette background is the page colour (host.js), the foreground is the report theme's text colour.
+PAGES = {'page-light': ('#e8f0e0', '#14141f'), 'page-dark': ('#101020', '#ffffff')}
+for _name, (_bg, _fg) in PAGES.items():
+    render.THEMES[_name] = {'pageBackground': _bg}
+MODES = {'auto': {}, **FORCED}
+SHOWN = {'axisSettings': {'showAxisTitles': True, 'showAxisGridlines': True}, 'cardSignature': {'show': True}}
+
+# Everything painted, by role, in document order. Text: every glyph run (a tspan with its own text, else the text).
+# Fills: solid-filled shapes, for the backdrop under a text. Track: comet `nvt-track`, or the dumbbell's unclassed
+# opaque rect in a row. Ring: a circle with a solid fill and a stroke (the hollow Then ring). Marks: the direction
+# marks and the card signature (the accents a forced mode keeps).
+GATHER = """() => {
+  const root = document.getElementById('host');
+  const box = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+  const eff = e => { let o = 1; for (let p = e; p && p !== root; p = p.parentElement) o *= parseFloat(getComputedStyle(p).opacity); return o; };
+  const solid = c => /^rgba?\\(/.test(c) && !/,\\s*0\\)$/.test(c);
+  const out = { texts: [], fills: [], grid: [], tracks: [], rings: [], pills: [], marks: [] };
+  let i = 0;
+  for (const e of root.querySelectorAll('svg *')) {
+    i++;
+    if (e.closest('defs')) { if (e.tagName === 'stop') out.marks.push(['stop', getComputedStyle(e).stopColor]); continue; }
+    const cs = getComputedStyle(e), tag = e.tagName, cls = e.getAttribute('class') || '';
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const op = eff(e), inRow = !!e.parentElement.closest('g.metric-row');
+    if (tag === 'text' || tag === 'tspan') {
+      const ownSpans = tag === 'text' && Array.from(e.children).some(c => c.tagName === 'tspan' && c.textContent.trim());
+      if (!ownSpans && e.textContent.trim()) out.texts.push({ i, t: e.textContent.trim().slice(0, 24), c: cs.fill, a: op * parseFloat(cs.fillOpacity), b: box(e) });
+      continue;
+    }
+    if (['rect', 'path', 'circle', 'ellipse', 'polygon'].includes(tag) && solid(cs.fill))
+      out.fills.push({ i, c: cs.fill, a: op * parseFloat(cs.fillOpacity), b: box(e) });
+    if (/grid/.test(cls)) out.grid.push({ c: cs.stroke, a: op * parseFloat(cs.strokeOpacity) });
+    if (tag === 'rect' && (/nvt-track/.test(cls) || (inRow && !cls && solid(cs.fill) && op * parseFloat(cs.fillOpacity) === 1)))
+      out.tracks.push({ c: cs.fill, a: op * parseFloat(cs.fillOpacity) });
+    if (tag === 'circle' && solid(cs.fill) && cs.stroke !== 'none') out.rings.push({ c: cs.fill });
+    if (/nvt-pill\\b/.test(cls) || (tag === 'rect' && inRow && !cls && op < 1)) out.pills.push([cs.fill, cs.stroke]);
+    if (/nvt-shaft|nvt-arrowhead|nvt-head|nvt-trail|nvt-taper|nvt-now/.test(cls) || (inRow && !cls && (tag === 'line' || (tag === 'circle' && !solid(cs.fill)))))
+      out.marks.push([tag + '.' + cls, cs.fill, cs.stroke, cs.filter]);
+  }
+  for (const e of root.querySelectorAll('[class*=signature], [class*=bracket]')) { const cs = getComputedStyle(e); out.marks.push(['sig', cs.borderColor, cs.filter, cs.boxShadow]); }
+  const title = root.querySelector('.now-vs-then-title');
+  if (title && title.style.display !== 'none' && title.textContent.trim())
+    out.texts.push({ i: -1, t: 'title', c: getComputedStyle(title).color, a: 1, b: box(title) });
+  out.bg = getComputedStyle(root.querySelector('.now-vs-then-scroll')).backgroundColor;
+  return out;
+}"""
+
+
+def rgba(css):
+    v = [float(x) for x in css[css.index('(') + 1:-1].split(',')]
+    return v[:3], (v[3] if len(v) > 3 else 1.0)
+
+
+def hex_rgb(h):
+    h = h.lstrip('#')
+    return [int(h[k:k + 2], 16) for k in (0, 2, 4)]
+
+
+def over(css, alpha, under):
+    c, a0 = rgba(css)
+    a = a0 * alpha
+    return [c[k] * a + under[k] * (1 - a) for k in range(3)]
+
+
+def lum(c):
+    ch = [x / 255 for x in c]
+    ch = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in ch]
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2]
+
+
+def ratio(a, b):
+    la, lb = sorted((lum(a), lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def contrast_report(g, page_hex):
+    """Lowest text contrast (against the page, or the solid shapes painted under the glyph), lowest track and
+    gridline separation from the page, and rings whose fill is not the page colour."""
+    page = hex_rgb(page_hex)
+    texts = []
+    for t in g['texts']:
+        cx, cy = (t['b'][0] + t['b'][2]) / 2, (t['b'][1] + t['b'][3]) / 2
+        under = page
+        for f in g['fills']:
+            if t['i'] != -1 and f['i'] < t['i'] and f['b'][0] <= cx <= f['b'][2] and f['b'][1] <= cy <= f['b'][3]:
+                under = over(f['c'], f['a'], under)
+        texts.append((ratio(over(t['c'], t['a'], under), under), t['t'], t['c']))
+    tracks = [(ratio(over(x['c'], x['a'], page), page), x['c']) for x in g['tracks']]
+    grid = [(ratio(over(x['c'], x['a'], page), page), x['c']) for x in g['grid']]
+    rings = [r['c'] for r in g['rings'] if [round(v) for v in rgba(r['c'])[0]] != page]
+    return texts, tracks, grid, rings
+
+
+@case('B01', 'Show Background off, forced Dark / Neon / Light: no fill; text, track, gridline, ring and pill colours equal to Automatic off on the same page; marks, brackets and glow equal to the mode with the fill on')
 def b01(browser):
     rig = Rig(browser, BUNDLE)
     n, bad = 0, []
     try:
-        for mark in MARKS:
-            for mname, codex in FORCED.items():
-                for cs in ('none', 'set'):
-                    base = render.deep_merge(render.deep_merge(render.deep_merge(MARKS[mark], COLOUR_SETS[cs]), TITLE),
-                                             {'codexTheme': codex, 'cardSignature': {'show': True}})
-                    rig.mount(render.deep_merge(base, {'background': {'show': True}}))
-                    on_dom, on_probe = rig.dom(), rig.page.evaluate(PROBE)
-                    rig.mount(render.deep_merge(base, {'background': {'show': False}}))
-                    off_dom, off_probe = rig.dom(), rig.page.evaluate(PROBE)
+        for page, (_bg, fg) in PAGES.items():
+            for mark in MARKS:
+                base = render.deep_merge(render.deep_merge(MARKS[mark], TITLE), SHOWN)
+                rig.mount(render.deep_merge(base, {'background': {'show': False}}), page, palette_fg=fg)
+                auto = rig.page.evaluate(GATHER)
+                for mname, codex in FORCED.items():
+                    cx = render.deep_merge(base, {'codexTheme': codex})
+                    rig.mount(render.deep_merge(cx, {'background': {'show': True}}), page, palette_fg=fg)
+                    on = rig.page.evaluate(GATHER)
+                    rig.mount(render.deep_merge(cx, {'background': {'show': False}}), page, palette_fg=fg)
+                    off = rig.page.evaluate(GATHER)
                     n += 1
-                    d = lines_differing(on_dom, off_dom)
-                    if off_probe['bg'] not in TRANSPARENT:
-                        bad.append(f'{mark} {mname} {cs}: off still paints {off_probe["bg"]}')
-                    elif on_probe['bg'] in TRANSPARENT:
-                        bad.append(f'{mark} {mname} {cs}: on paints nothing (vacuous)')
-                    elif d is None or not d or not only_scroll_bg(d):
-                        bad.append(f'{mark} {mname} {cs}: DOM differs beyond the fill: {(d or [])[:1]}')
+                    tag = f'{page} {mark} {mname}'
+                    if off['bg'] not in TRANSPARENT:
+                        bad.append(f'{tag}: off still paints {off["bg"]}')
+                    if on['bg'] in TRANSPARENT:
+                        bad.append(f'{tag}: on paints nothing (vacuous)')
+                    for role in ('tracks', 'grid', 'rings', 'pills'):
+                        if off[role] != auto[role]:
+                            bad.append(f'{tag}: {role} {off[role][:1]} != Automatic off {auto[role][:1]}')
+                    ot, at = [(t['t'], t['c']) for t in off['texts']], [(t['t'], t['c']) for t in auto['texts']]
+                    if ot != at:
+                        diff = [(a, b) for a, b in zip(ot, at) if a != b]
+                        bad.append(f'{tag}: text {diff[:2] or (len(ot), len(at))} != Automatic off')
+                    if off['marks'] != on['marks']:
+                        diff = [(a, b) for a, b in zip(off['marks'], on['marks']) if a != b]
+                        bad.append(f'{tag}: marks/accents {diff[:1] or (len(off["marks"]), len(on["marks"]))} != the mode with the fill on')
     finally:
         rig.close()
-    print(f'  B01 {n - len(bad)}/{n} hold')
-    check(not bad, f'{bad[:6]}')
+    print(f'  B01 {n - sum(1 for _ in set(b.split(":")[0] for b in bad))}/{n} hold')
+    check(not bad, f'{len(bad)} findings: {bad[:6]}')
+
+
+@case('B05', 'Show Background off, every mode x light and dark page x 4 marks: text >= 4.5:1, track and gridline >= 1.3:1 against the page, rings filled with the page colour')
+def b05(browser):
+    rig = Rig(browser, BUNDLE)
+    n, bad, worst = 0, [], {}
+    try:
+        for page, (bg, fg) in PAGES.items():
+            for mname, codex in MODES.items():
+                for mark in MARKS:
+                    objs = render.deep_merge(render.deep_merge(render.deep_merge(MARKS[mark], TITLE), SHOWN),
+                                             {'background': {'show': False}, **({'codexTheme': codex} if codex else {})})
+                    rig.mount(objs, page, palette_fg=fg)
+                    g = rig.page.evaluate(GATHER)
+                    texts, tracks, grid, rings = contrast_report(g, bg)
+                    n += 1
+                    tag = f'{page} {mname} {mark}'
+                    lo_t = min(texts) if texts else (0, 'none', '')
+                    lo_k = min(tracks) if tracks else (99, '')
+                    lo_g = min(grid) if grid else (99, '')
+                    worst[tag] = (round(lo_t[0], 2), round(lo_k[0], 2), round(lo_g[0], 2), len(texts), len(tracks), len(grid))
+                    if not texts:
+                        bad.append(f'{tag}: no text measured (vacuous)')
+                    if lo_t[0] < 4.5:
+                        bad.append(f'{tag}: text {lo_t[1]!r} {lo_t[2]} {lo_t[0]:.2f}:1')
+                    if lo_k[0] < 1.3:
+                        bad.append(f'{tag}: track {lo_k[1]} {lo_k[0]:.2f}:1')
+                    if lo_g[0] < 1.3:
+                        bad.append(f'{tag}: gridline {lo_g[1]} {lo_g[0]:.2f}:1')
+                    if rings:
+                        bad.append(f'{tag}: ring fill {rings[0]} is not the page {bg}')
+                    if g['bg'] not in TRANSPARENT:
+                        bad.append(f'{tag}: paints {g["bg"]}')
+    finally:
+        rig.close()
+    for tag, (t, k, gr, nt, nk, ng) in worst.items():
+        print(f'  B05 {tag}: min text {t}:1 over {nt}; min track {k}:1 over {nk}; min gridline {gr}:1 over {ng}')
+    failed = sorted(set(b.split(':')[0] for b in bad))
+    print(f'  B05 {n - len(failed)}/{n} combinations hold')
+    check(not bad, f'{len(bad)} findings in {len(failed)} combinations: {bad[:8]}')
 
 
 @case('B02', 'Show Background off, Automatic: no fill; text tone from the host palette, not the saved Background Colour')
@@ -462,6 +655,9 @@ def b02(browser):
                 # not just the black/white rescue that readableInk applies to the category text).
                 rig.mount(render.deep_merge(base, {'background': {'transparency': 100}}), theme, palette_fg=fg)
                 d = lines_differing(rig.dom(), off_dom)
+                # With the fill off the track and gridlines are lifted to separate from the page (B05); those lines
+                # may differ in their colour attribute only.
+                d = d if d is None else [(x, y) for x, y in d if not only_chrome_colour(x, y)]
                 if d is None or not only_scroll_bg(d):
                     bad.append(f'{mark} {theme} {saved}: off differs from the unfilled report beyond the fill: {(d or [["", ""]])[0][1][:160]}')
                 rgb = [int(v) for v in off['category'][4:-1].split(',')]

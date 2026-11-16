@@ -1,0 +1,48 @@
+  K04 dumbbell dark #141432: off ['rgb(28, 28, 58)'] on ['rgb(28, 28, 58)']
+  K04 tapered dark #141432: off ['rgb(28, 28, 58)'] on ['rgb(28, 28, 58)']
+  K04 arrow dark #141432: off ['rgb(28, 28, 58)'] on ['rgb(28, 28, 58)']
+  K04 trail dark #141432: off ['rgb(28, 28, 58)'] on ['rgb(28, 28, 58)']
+  K04 keep OFF: guard replaced the set track in 24/24; keep ON wrong in 24/24
+FAIL K04 24/24: ["dumbbell dark #141432: on ['rgb(28, 28, 58)'] want rgb(20, 20, 50)", "dumbbell dark #16163a: on ['rgb(28, 28, 58)'] want rgb(22, 22, 58)", "dumbbell neon #141432: on ['rgb(28, 28, 58)'] want rgb(20, 20, 50)", "dumbbell neon #16163a: on ['rgb(28, 28, 58)'] want rgb(22, 22, 58)", "dumbbell light #f2f2f2: on ['rgb(226, 228, 239)'] want rgb(242, 242, 242)", "dumbbell light #fafafa: on ['rgb(226, 228, 239)'] want rgb(250, 250, 250)"]
+  B01 0/24 hold
+FAIL B01 84 findings: ["page-light dumbbell dark: tracks [{'c': 'rgb(28, 28, 58)', 'a': 1}] != Automatic off [{'c': 'rgb(226, 228, 239)', 'a': 1}]", "page-light dumbbell dark: grid [{'c': 'rgba(124, 58, 237, 0.24)', 'a': 0.7}] != Automatic off [{'c': 'rgba(124, 58, 237, 0.16)', 'a': 0.7}]", "page-light dumbbell dark: rings [{'c': 'rgb(13, 13, 36)'}] != Automatic off [{'c': 'rgb(232, 240, 224)'}]", "page-light dumbbell dark: pills [['rgb(138, 255, 43)', 'none']] != Automatic off [['rgb(31, 138, 59)', 'none']]", "page-light dumbbell dark: text [(('North', 'rgb(232, 230, 255)'), ('North', 'rgb(26, 26, 26)
+  B05 page-light auto dumbbell: min text 4.68:1 over 43; min track 1.08:1 over 6; min gridline 1.17:1 over 6
+  B05 page-light auto tapered: min text 6.59:1 over 31; min track 1.08:1 over 6; min gridline 1.17:1 over 6
+  B05 page-light auto arrow: min text 5.38:1 over 34; min track 1.08:1 over 6; min gridline 1.17:1 over 6
+  B05 page-light auto trail: min text 4.68:1 over 37; min track 1.08:1 over 6; min gridline 1.17:1 over 36
+  B05 page-light dark dumbbell: min text 1.05:1 over 43; min track 14.08:1 over 6; min gridline 1.27:1 over 6
+  B05 page-light dark tapered: min text 1.05:1 over 31; min track 14.08:1 over 6; min gridline 1.27:1 over 6
+  B05 page-light dark arrow: min text 1.05:1 over 34; min track 14.08:1 over 6; min gridline 1.27:1 over 6
+  B05 page-light dark trail: min text 1.05:1 over 37; min track 14.08:1 over 6; min gridline 1.27:1 over 36
+  B05 page-light neon dumbbell: min text 1.05:1 over 43; min track 14.08:1 over 6; min gridline 1.27:1 over 6
+  B05 page-light neon tapered: min text 1.05:1 over 31; min track 14.08:1 over 6; min gridline 1.27:1 over 6
+  B05 page-light neon arrow: min text 1.05:1 over 34; min track 14.08:1 over 6; min gridline 1.27:1 over 6
+  B05 page-light neon trail: min text 1.05:1 over 37; min track 14.08:1 over 6; min gridline 1.27:1 over 36
+  B05 page-light light dumbbell: min text 3.88:1 over 43; min track 1.08:1 over 6; min gridline 1.17:1 over 6
+  B05 page-light light tapered: min text 5.99:1 over 31; min track 1.08:1 over 6; min gridline 1.17:1 over 6
+  B05 page-light light arrow: min text 3.76:1 over 34; min track 1.08:1 over 6; min gridline 1.17:1 over 6
+  B05 page-light light trail: min text 4.68:1 over 37; min track 1.08:1 over 6; min gridline 1.17:1 over 36
+  B05 page-dark auto dumbbell: min text 4.81:1 over 43; min track 1.14:1 over 6; min gridline 1.14:1 over 6
+  B05 page-dark auto tapered: min text 6.17:1 over 31; min track 1.14:1 over 6; min gridline 1.14:1 over 6
+  B05 page-dark auto arrow: min text 4.7:1 over 34; min track 1.14:1 over 6; min gridline 1.14:1 over 6
+  B05 page-dark auto trail: min text 5.37:1 over 37; min track 1.14:1 over 6; min gridline 1.14:1 over 36
+  B05 page-dark dark dumbbell: min text 4.81:1 over 43; min track 1.14:1 over 6; min gridline 1.14:1 over 6
+  B05 page-dark dark tapered: min text 6.1:1 over 31; min track 1.14:1 over 6; min gridline 1.14:1 over 6
+  B05 page-dark dark arrow: min text 4.7:1 over 34; min track 1.14:1 over 6; min gridline 1.14:1 over 6
+  B05 page-dark dark trail: min text 5.37:1 over 37; min track 1.14:1 over 6; min gridline 1.14:1 over 36
+  B05 page-dark neon dumbbell: min text 4.81:1 over 43; min track 1.14:1 over 6; min gridline 1.14:1 over 6
+  B05 page-dark neon tapered: min text 6.1:1 over 31; min track 1.14:1 over 6; min gridline 1.14:1 over 6
+  B05 page-dark neon arrow: min text 4.7:1 over 34; min track 1.14:1 over 6; min gridline 1.14:1 over 6
+  B05 page-dark neon trail: min text 5.37:1 over 37; min track 1.14:1 over 6; min gridline 1.14:1 over 36
+  B05 page-dark light dumbbell: min text 1.08:1 over 43; min track 14.84:1 over 6; min gridline 1.08:1 over 6
+  B05 page-dark light tapered: min text 1.08:1 over 31; min track 14.84:1 over 6; min gridline 1.08:1 over 6
+  B05 page-dark light arrow: min text 1.08:1 over 34; min track 14.84:1 over 6; min gridline 1.08:1 over 6
+  B05 page-dark light trail: min text 1.08:1 over 37; min track 14.84:1 over 6; min gridline 1.08:1 over 36
+  B05 0/32 combinations hold
+FAIL B05 90 findings in 32 combinations: ['page-light auto dumbbell: track rgb(226, 228, 239) 1.08:1', 'page-light auto dumbbell: gridline rgba(124, 58, 237, 0.16) 1.17:1', 'page-light auto tapered: track rgb(226, 228, 239) 1.08:1', 'page-light auto tapered: gridline rgba(124, 58, 237, 0.16) 1.17:1', 'page-light auto arrow: track rgb(226, 228, 239) 1.08:1', 'page-light auto arrow: gridline rgba(124, 58, 237, 0.16) 1.17:1', 'page-light auto trail: track rgb(226, 228, 239) 1.08:1', 'page-light auto trail: gridline rgba(124, 58, 237, 0.16) 1.17:1']
+  B02 dumbbell page light fg #14141f saved #123456: on bg rgb(18, 52, 86) ink rgb(232, 230, 255); off bg rgba(0, 0, 0, 0) ink rgb(26, 26, 26)
+  B02 dumbbell page dark fg #ffffff saved #ffffff: on bg rgb(255, 255, 255) ink rgb(26, 26, 26); off bg rgba(0, 0, 0, 0) ink rgb(232, 230, 255)
+  B02 dumbbell page light fg #14141f saved #ffffff: on bg rgb(255, 255, 255) ink rgb(26, 26, 26); off bg rgba(0, 0, 0, 0) ink rgb(26, 26, 26)
+  B02 dumbbell page dark fg #ffffff saved #07071a: on bg rgb(7, 7, 26) ink rgb(232, 230, 255); off bg rgba(0, 0, 0, 0) ink rgb(232, 230, 255)
+PASS B02 Show Background off, Automatic: no fill; text tone from the host palette, not the saved Background Colour
+1 passed, 3 failed
