@@ -1,0 +1,50 @@
+$ bash tests/review_mutations.sh
+uptime-start:  01:57:09 up 49 days, 11:22, 11 users,  load average: 30.77, 31.24, 30.05
+== MUTATION r1-shared-headroom-3x-restored
+FAIL T15 R1 range guard validates only the used domains: dumbbell r1-target-off: drew []
+0 passed, 1 failed
+== MUTATION r1-independent-rows-not-omitted
+FAIL T15 R1 range guard validates only the used domains: dumbbell per-row omission: drew ['Normal', 'Big']
+0 passed, 1 failed
+== MUTATION r1-shared-overflow-not-detected
+FAIL T15 R1 range guard validates only the used domains: dumbbell shared overflow drew rows
+0 passed, 1 failed
+== MUTATION r1-global-guard-on-independent-axes
+FAIL T15 R1 range guard validates only the used domains: dumbbell r1-indep-large-equal: drew []
+0 passed, 1 failed
+== MUTATION r2-show-labels-ignored
+FAIL T16 R2 settings honoured in comet: tapered showLabels=false still draws 6 x .nvt-then-value
+0 passed, 1 failed
+== MUTATION r2-trail-then-font-hardcoded
+FAIL T16 R2 settings honoured in comet: trail Then style {'size': '15px', 'weight': '700', 'style': 'italic', 'deco': 'underline', 'fill': 'rgb(89, 89, 89)', 'text': '700.0'}
+0 passed, 1 failed
+== MUTATION r2-tapered-badge-sizes-layout
+FAIL T16 R2 settings honoured in comet: tapered height depends on badge settings: {'badge8': 222, 'badge20': 294, 'nobadge': 222}
+0 passed, 1 failed
+== MUTATION r2-arrow-shaft-ignores-connector-width
+FAIL T16 R2 settings honoured in comet: arrow connector width does not scale: 1 -> 2, 3 -> 2, 6 -> 2
+0 passed, 1 failed
+== MUTATION r2-trail-band-ignores-connector-width
+FAIL T16 R2 settings honoured in comet: trail connector width does not scale: 1 -> 6, 3 -> 6, 6 -> 6
+0 passed, 1 failed
+== MUTATION r2-tapered-tail-ignores-connector-width
+FAIL T16 R2 settings honoured in comet: tapered connector width does not scale: 1 -> 5.1000000000000005, 3 -> 5.1000000000000005, 6 -> 5.1000000000000005
+0 passed, 1 failed
+== MUTATION r3-cap-check-removed
+FAIL T17 R3 incomplete-data notice: 30000 categories: notice False, expected True
+0 passed, 1 failed
+== MUTATION r3-segment-marker-ignored
+FAIL T17 R3 incomplete-data notice: tapered: segment marker gave notice None
+0 passed, 1 failed
+== MUTATION r3-constant-drifts-from-capabilities
+FAIL T17 R3 incomplete-data notice: CATEGORY_CAP 29999 != capabilities.json top.count 30000
+0 passed, 1 failed
+== MUTATION r3-notice-in-dumbbell-too
+FAIL T17 R3 incomplete-data notice: dumbbell shows the data notice (legacy must not change)
+0 passed, 1 failed
+== MUTATION r5-change-text-not-fitted
+FAIL T18 R5 trail change text fits: R5 trail text outside the viewport: [{'text': '+1e+22% +100000000000000000000.000000', 'left': -64.75, 'right': 344, 'top': 13, 'width': 408.75}]
+FAIL T19 text inside the viewport, all comet cases: trail stress narrow: text outside viewport [{'text': '+1e+22% +100000000000000000000.000000', 'left': -64.75, 'right': 344, 'top': 13, 'width': 408.75}]
+0 passed, 2 failed
+src clean after mutations
+uptime-end:  02:03:54 up 49 days, 11:29, 11 users,  load average: 53.82, 43.79, 35.84

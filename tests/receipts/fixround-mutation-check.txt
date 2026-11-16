@@ -1,0 +1,12 @@
+$ bash tests/mutation_check.sh
+uptime-start:  01:54:43 up 49 days, 11:20, 11 users,  load average: 34.49, 31.02, 29.76
+CONTROL absent: 0/30 identical (png compared: True)
+  DIFFERS bands__dark__narrow
+  DIFFERS bands__dark__wide
+MUTATION M1-geometry: 30/30 files changed (control exit 1)
+CONTROL absent: 0/30 identical (png compared: True)
+  DIFFERS bands__dark__narrow
+  DIFFERS bands__dark__wide
+MUTATION M2-text: 30/30 files changed (control exit 1)
+tree clean after mutations
+uptime-end:  01:56:02 up 49 days, 11:21, 11 users,  load average: 32.21, 31.36, 29.99

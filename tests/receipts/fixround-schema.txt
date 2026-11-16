@@ -1,0 +1,4 @@
+$ python3 tests/schema_check.py
+uptime-start:  00:58:21 up 49 days, 10:23, 11 users,  load average: 28.15, 28.49, 28.40
+SCHEMA vs d8742a2: 2 added properties checked; objects 11; identical after removing them (order included): True
+uptime-end:  00:58:21 up 49 days, 10:23, 11 users,  load average: 28.15, 28.49, 28.40

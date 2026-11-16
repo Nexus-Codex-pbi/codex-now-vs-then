@@ -1,0 +1,29 @@
+$ PANE_DROP_EXCLUSION=comparisonSettings.markStyle,comparisonSettings.cometStyle,contentPadding python3 tests/pane_check.py --main-ref d8742a2
+uptime-start:  00:58:46 up 49 days, 10:24, 11 users,  load average: 28.30, 28.47, 28.40
+PANE absent: main d8742a2 cards=11, working tree cards=11; differences after exclusions: 0; identical
+  EXCLUDED (working tree only) ["top-level-toggle", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["reset-descriptor", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["reset-descriptor", "codexTheme-card", "codexTheme.keepReportColours"]
+PANE comet: main d8742a2 cards=11, working tree cards=11; differences after exclusions: 0; identical
+  EXCLUDED (working tree only) ["top-level-toggle", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["reset-descriptor", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["reset-descriptor", "codexTheme-card", "codexTheme.keepReportColours"]
+PANE title-on: main d8742a2 cards=11, working tree cards=11; differences after exclusions: 0; identical
+  EXCLUDED (working tree only) ["top-level-toggle", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["reset-descriptor", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["reset-descriptor", "codexTheme-card", "codexTheme.keepReportColours"]
+PANE codex-dark: main d8742a2 cards=11, working tree cards=11; differences after exclusions: 0; identical
+  EXCLUDED (working tree only) ["top-level-toggle", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["reset-descriptor", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["slice", "codexTheme-card", "codexTheme.keepReportColours"]
+  EXCLUDED (working tree only) ["reset-descriptor", "codexTheme-card", "codexTheme.keepReportColours"]
+PANE codex-light-neon: main d8742a2 cards=11, working tree cards=11; differences after exclusions: 0; identical
+  EXCLUDED (working tree only) ["top-level-toggle", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["reset-descriptor", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["slice", "codexTheme-card", "codexTheme.keepReportColours"]
+  EXCLUDED (working tree only) ["reset-descriptor", "codexTheme-card", "codexTheme.keepReportColours"]
+PANE background-off: main d8742a2 cards=11, working tree cards=11; differences after exclusions: 0; identical
+  EXCLUDED (working tree only) ["top-level-toggle", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["reset-descriptor", "background-card", "background.show"]
+  EXCLUDED (working tree only) ["reset-descriptor", "codexTheme-card", "codexTheme.keepReportColours"]
+uptime-end:  00:59:14 up 49 days, 10:24, 11 users,  load average: 28.11, 28.38, 28.37

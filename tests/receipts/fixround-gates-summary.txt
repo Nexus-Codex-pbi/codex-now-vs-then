@@ -1,0 +1,18 @@
+tsc EXIT=0 secs=6
+eslint EXIT=0 secs=4
+audit EXIT=0 secs=1
+preflight EXIT=0 secs=0
+package EXIT=0 secs=36
+schema EXIT=0 secs=0
+pane-main EXIT=0 secs=25
+pane-strict EXIT=0 secs=28
+control EXIT=0 secs=123
+legx EXIT=0 secs=36
+comet EXIT=0 secs=302
+padding EXIT=0 secs=727
+overlap EXIT=0 secs=92
+comet-mut EXIT=0 secs=2049
+mutation-check EXIT=0 secs=79
+padding-mut EXIT=0 secs=67
+review-mut EXIT=0 secs=405
+ALLDONE

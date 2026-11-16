@@ -1,0 +1,29 @@
+$ bash tests/comet_mutations.sh
+uptime-start:  01:20:34 up 49 days, 10:45, 11 users,  load average: 33.44, 27.85, 27.44
+== MUTATION tail-from-left-edge
+FAIL T06 comet geometry: tapered/negequal/Delta: tail starts at 71 not Then ring 137.44827586206898
+20 passed, 1 failed
+== MUTATION aria-label-differs
+FAIL T05 overflow, all modes: tapered overflow-pct aria 'Tiny base; Then 0.0; Now 10.0B; Change: —'
+FAIL T07 cross-mode identity: tapered/sort: aria differ from dumbbell
+FAIL T22 Fix C change text keeps its unit or an ellipsis: list index out of range
+18 passed, 3 failed
+== MUTATION equal-row-draws-arrow
+FAIL T06 comet geometry: arrow/negequal/Zero: equal row draws a tail/shaft/arrowhead/trail
+FAIL T14 arrow heads legible, tip at Now: arrow normal light narrow East: equal row draws an arrowhead
+19 passed, 2 failed
+== MUTATION trail-full-height-gridlines
+FAIL T13 trail gridlines never touch text: trail normal light narrow: gridline crosses text ['North', 'South', 'East']
+20 passed, 1 failed
+== MUTATION arrow-head-shrinks-to-the-move
+FAIL T14 arrow heads legible, tip at Now: arrow normal light narrow West: head only 1.28px long
+20 passed, 1 failed
+== MUTATION arrow-tip-off-now
+FAIL T06 comet geometry: arrow/negequal: value -40 at x 277.3103448275863 off the shared scale
+FAIL T14 arrow heads legible, tip at Now: arrow normal light narrow North: tip 115.61206896551724 != Now x 117.61206896551724
+19 passed, 2 failed
+== MUTATION arrow-head-points-backward
+FAIL T14 arrow heads legible, tip at Now: arrow normal light narrow North: head points the wrong way (tip-base -7.00, change 140)
+20 passed, 1 failed
+src clean after mutations
+uptime-end:  01:54:43 up 49 days, 11:20, 11 users,  load average: 34.49, 31.02, 29.76

@@ -1,0 +1,26 @@
+$ rm -rf tests/__pycache__; git status --porcelain; bash tests/package_check.sh
+uptime-start:  00:57:45 up 49 days, 10:23, 11 users,  load average: 28.21, 28.58, 28.43
+PACKAGE_CHECK shipped sha256 before: 9701c0104753babecaea08f85f6b601b6823e0744d85ac5fe8baea1d1e1d4781
+PACKAGE_CHECK pbiviz package exit: 0
+PACKAGE_CHECK   log:  info   Visual can be improved by adding 9 more optional features.
+PACKAGE_CHECK   log:  
+PACKAGE_CHECK   log:  info   Run `pbiviz package` with --verbose flag to see more details.
+PACKAGE_CHECK   log:  
+PACKAGE_CHECK shipped sha256 after:  9701c0104753babecaea08f85f6b601b6823e0744d85ac5fe8baea1d1e1d4781
+PACKAGE_CHECK dist/ identical to its pre-package backup
+PACKAGE_CHECK   entry: package.json 700
+PACKAGE_CHECK   entry: resources/ 0
+PACKAGE_CHECK   entry: resources/codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.pbiviz.json 172093
+PACKAGE_CHECK present: markStyle (lines matching: 1)
+PACKAGE_CHECK present: cometStyle (lines matching: 1)
+PACKAGE_CHECK present: nvt-c (lines matching: 1)
+PACKAGE_CHECK absent: NVT_HARNESS_SENTINEL_9f3c (files containing it: 0)
+PACKAGE_CHECK absent: comet_tests (files containing it: 0)
+PACKAGE_CHECK absent: fixtures.json (files containing it: 0)
+PACKAGE_CHECK absent: .claude (files containing it: 0)
+PACKAGE_CHECK harness sentinel occurrences in the package json: 0
+PACKAGE_CHECK package bytes: comet branch=51936, unchanged main=42472, shipped file=42467
+PACKAGE_CHECK comet minus main: 9464 bytes
+PACKAGE_CHECK git tracked files clean
+PACKAGE_CHECK ALL OK
+uptime-end:  00:58:21 up 49 days, 10:23, 11 users,  load average: 28.15, 28.49, 28.40

@@ -1,0 +1,3 @@
+$ npx eslint .
+uptime-start:  00:57:40 up 49 days, 10:23, 11 users,  load average: 26.05, 28.17, 28.30
+uptime-end:  00:57:44 up 49 days, 10:23, 11 users,  load average: 26.05, 28.17, 28.30

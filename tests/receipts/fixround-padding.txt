@@ -1,0 +1,15 @@
+$ node tests/build.cjs >/dev/null && python3 tests/padding_tests.py
+uptime-start:  01:06:55 up 49 days, 10:32, 11 users,  load average: 25.28, 27.11, 27.99
+  P01 compared 432 renders against 10d453e (DOM sha256 + PNG sha256): 432 identical
+PASS P01 T1 absent == pre-change head (DOM + PNG)
+  P02 64 side/size/mode/title combinations exact
+PASS P02 T2 each side moves its edge by exactly N
+  P03 144 renders clean (4 modes x 6 fixtures x narrow/wide x padding 0/8/32)
+PASS P03 T3 nothing crosses the padded box
+PASS P04 T4 right-click in every padding strip
+  P05 4 of 4 starved cases yielded and kept the zero-padding content state; wide cases applied 64 in full
+PASS P05 T5 starvation: padding yields first
+PASS P06 T6 odd values clamp
+PASS P07 T7 composes with rowSpacing / perCategoryPadding
+7 passed, 0 failed
+uptime-end:  01:19:02 up 49 days, 10:44, 11 users,  load average: 24.95, 25.51, 26.75

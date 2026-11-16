@@ -1,0 +1,19 @@
+$ bash tests/padding_mutations.sh
+uptime-start:  01:56:02 up 49 days, 11:21, 11 users,  load average: 32.21, 31.36, 29.99
+== MUTATION t2-left-right-swapped (expects P02 to fail)
+FAIL P02 T2 each side moves its edge by exactly N: dumbbell title=False right=8: edge moved 0.000, expected 8
+0 passed, 1 failed
+== MUTATION t3-width-ignores-padding (expects P03 to fail)
+FAIL P03 T3 nothing crosses the padded box: dumbbell normal narrow pad=32 (applied {'top': 32, 'right': 32, 'bottom': 32, 'left': 32}): 12 painted boxes cross the padded box, e.g. [{'tag': 'rect', 'cls': '', 'text': '', 'left': 304, 'right': 376, 'top': 75.5, 
+0 passed, 1 failed
+== MUTATION t4-padding-on-root (expects P04 to fail)
+FAIL P04 T4 right-click in every padding strip: dumbbell: root padding/margin {'padding': '32px', 'margin': '0px', 'w': 1088, 'h': 624}
+0 passed, 1 failed
+== MUTATION t5-no-yield (expects P05 to fail)
+FAIL P05 T5 starvation: padding yields first: arrow (360, 520): padding 64 changed the fallback state False -> True
+0 passed, 1 failed
+== MUTATION t6-no-upper-clamp (expects P06 to fail)
+FAIL P06 T6 odd values clamp: {'top': -5, 'right': 100, 'bottom': 12.6, 'left': '20'}: applied {'top': 0, 'right': 100, 'bottom': 13, 'left': 20}, expected {'top': 0, 'right': 64, 'bottom': 13, 'left': 20}
+0 passed, 1 failed
+src clean after mutations
+uptime-end:  01:57:09 up 49 days, 11:22, 11 users,  load average: 30.77, 31.24, 30.05
