@@ -489,6 +489,39 @@ class ContentPaddingCard extends FormattingSettingsCard {
     slices: Array<FormattingSettingsSlice> = [this.top, this.right, this.bottom, this.left];
 }
 
+/** The shared Codex Theme card plus Keep report colours, extended here so src/shared stays untouched. A
+ *  conditional-formatting rule result and a static swatch arrive on the same field, so the forced-mode contrast
+ *  guard cannot exempt a rule on its own; this opt-in keeps every colour the report set. Shown only when a mode is
+ *  forced (the guard does nothing in Automatic). Absent or false = today's guard. */
+export class NvtCodexThemeSettings extends CodexThemeSettings {
+    keepReportColours = new formattingSettings.ToggleSwitch({
+        name: "keepReportColours",
+        displayName: "Keep report colours",
+        description: "In Dark, Light and Neon modes, keep every colour set in this report (including conditional formatting) instead of replacing low-contrast ones",
+        value: false,
+    });
+
+    slices: FormattingSettingsSlice[] = [
+        this.mode,
+        this.surfaceTransparency,
+        this.keepReportColours,
+        this.neon,
+        this.neonColor,
+        this.neonScope,
+        this.glowStrength,
+    ];
+
+    reveal(): void {
+        super.reveal();
+        this.keepReportColours.visible = this.currentMode() !== "auto";
+    }
+
+    /** True when an explicitly set colour must be painted as set under a forced mode. */
+    keepsReportColours(): boolean {
+        return this.currentMode() !== "auto" && this.keepReportColours.value === true;
+    }
+}
+
 export class VisualFormattingSettingsModel extends FormattingSettingsModel {
     cardSignature = new CardSignatureSettings();
     titleSettings = new TitleSettings();
@@ -497,7 +530,7 @@ export class VisualFormattingSettingsModel extends FormattingSettingsModel {
     styleCard = new StyleSettingsCard();
     axisCard = new AxisSettingsCard();
     background = new BackgroundSettings();
-    codexTheme = new CodexThemeSettings();
+    codexTheme = new NvtCodexThemeSettings();
     visualBorder = new BorderSettings();
 
     constructor() {

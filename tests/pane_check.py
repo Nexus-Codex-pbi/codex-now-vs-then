@@ -31,9 +31,11 @@ STRINGS = json.loads((REPO / 'stringResources' / 'en-US' / 'resources.resjson').
 # Known additions on this branch, nothing else:
 #   Comet mode (feat/comet-styles): the Mode and Style slices on the comparisonSettings card.
 #   Content padding: the whole contentPadding card.
+#   Keep report colours: one slice on the codexTheme card (shown only when a mode is forced).
 EXCLUDE_SLICES = {
     'comparisonSettings.markStyle': 'Comet mode: Mode dropdown',
     'comparisonSettings.cometStyle': 'Comet mode: Style dropdown',
+    'codexTheme.keepReportColours': 'Codex Theme: Keep report colours (shown only when a mode is forced)',
 }
 EXCLUDE_CARDS = {
     'contentPadding': 'Content padding card',
@@ -47,6 +49,8 @@ STATES = {
     'absent': {},
     'comet': {'comparisonSettings': {'markStyle': 'comet'}},
     'title-on': {'titleSettings': {'showTitle': True, 'titleText': 'T'}},
+    'codex-dark': {'codexTheme': {'mode': 'dark'}},
+    'codex-light-neon': {'codexTheme': {'mode': 'light', 'neon': True}},
 }
 
 SERIALISE = """() => {
@@ -112,6 +116,11 @@ def strip(model, excluded):
             excluded.append(('card', card.get('uid'), card.get('displayName'), [slice_key(s) for g in card.get('groups', []) for s in g.get('slices', [])]))
             continue
         card = json.loads(json.dumps(card))
+        # a card's top-level toggle is an object slot on the card, not a slice in a group
+        tlt = card.get('topLevelToggle')
+        if isinstance(tlt, dict) and slice_key(tlt) in EXCLUDE_SLICES:
+            excluded.append(('top-level-toggle', card.get('uid'), slice_key(tlt)))
+            del card['topLevelToggle']
         for g in card.get('groups', []):
             kept = []
             for s in g.get('slices', []):

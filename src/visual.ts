@@ -460,7 +460,7 @@ export class Visual implements IVisual {
             // reads on that mode's surface. Only the constant swatch passes
             // through here — an fx RULE resolves later in getColorForMeasure and
             // is never overridden.
-            const adaptedValueDefault = forcedInk(
+            const adaptedValueDefault = this.guardInk(
                 valueColorSlice.value.value,
                 this.readableInk(theme === "dark" ? surfaceTokens("dark").text : "#333333"),
                 codex, valueColorSlice.value.value === "#333333");
@@ -768,6 +768,15 @@ export class Visual implements IVisual {
         };
     }
 
+    /** The shared forcedInk guard, unless Codex Theme > Keep report colours is on under a forced mode: then an
+     *  explicitly set colour (static swatch or conditional-formatting rule, hex or colour name; the two arrive on
+     *  the same field) is painted as set. An untouched default still takes the mode's ink. Callers keep high
+     *  contrast ahead of this. */
+    private guardInk(userHex: string, modeDefaultHex: string, codex: ResolvedCodexTheme, isDefault: boolean): string {
+        if (!isDefault && codex.mode !== "auto" && this.formattingSettings.codexTheme.keepsReportColours()) return userHex;
+        return forcedInk(userHex, modeDefaultHex, codex, isDefault);
+    }
+
     private readableInk(preferred: string, surface = this.currentSurface): string {
         return contrastRatio(preferred, surface) >= 4.5
             ? preferred : contrastInk(surface, "#000000", "#ffffff");
@@ -865,8 +874,11 @@ export class Visual implements IVisual {
 
         const codex = this.codex;
         const inkOverride = codex ? codex.mode !== "auto" : false;
+        // Codex Theme > Keep report colours: an explicitly set direction colour (static or rule) keeps its own
+        // text ink under a forced mode instead of arming the readability guard.
+        const keepColours = this.formattingSettings.codexTheme.keepsReportColours();
         const ink = (userHex: string, modeDefaultHex: string, sentinelHex: string): string =>
-            codex ? forcedInk(userHex, modeDefaultHex, codex, userHex === sentinelHex)
+            codex ? this.guardInk(userHex, modeDefaultHex, codex, userHex === sentinelHex)
                 : (userHex === sentinelHex ? modeDefaultHex : userHex);
         const chrome = (userHex: string, modeTokenHex: string, sentinelHex: string): string =>
             codex && codex.mode !== "auto"
@@ -939,7 +951,7 @@ export class Visual implements IVisual {
 
         const endpointRaw = (lbl.endpointLabelColor.value?.value || "").trim();
         const endpointOverride = endpointRaw && codex
-            ? forcedInk(endpointRaw, contrastInk(this.currentSurface, "#000000", "#ffffff"), codex, false)
+            ? this.guardInk(endpointRaw, contrastInk(this.currentSurface, "#000000", "#ffffff"), codex, false)
             : endpointRaw;
 
         const colors = (row: CometRow): RowColors => {
@@ -949,7 +961,7 @@ export class Visual implements IVisual {
                 : (this.positiveColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? positiveColor);
             const dir = row.direction === "positive" ? resolvedPositive
                 : row.direction === "negative" ? negativeColor : neutralColor;
-            const automaticDirection = inkOverride || (row.direction === "positive"
+            const automaticDirection = (inkOverride && !keepColours) || (row.direction === "positive"
                 ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositive, positiveColor)
                 : row.direction === "negative" ? comp.negativeColor.value.value === "#e60e22"
                     : comp.neutralColor.value.value === "#5e5d5a");
@@ -961,7 +973,7 @@ export class Visual implements IVisual {
             // surface for Trail's change text (which has no pill behind it).
             const inkOn = (surfaceHex: string): string => {
                 const overrideInk = badgeColorOverride && codex
-                    ? forcedInk(badgeColorOverride, contrastInk(surfaceHex, "#000000", "#ffffff"),
+                    ? this.guardInk(badgeColorOverride, contrastInk(surfaceHex, "#000000", "#ffffff"),
                         { ...codex, surfaceHex }, false)
                     : badgeColorOverride;
                 return this.isHighContrast
@@ -1199,11 +1211,14 @@ export class Visual implements IVisual {
         // accent rule (flare scope tints, "all" scope keeps the hue).
         const codex = this.codex;
         const inkOverride = codex ? codex.mode !== "auto" : false;
+        // Codex Theme > Keep report colours: an explicitly set direction colour (static or rule) keeps its own
+        // text ink under a forced mode instead of arming the readability guard.
+        const keepColours = this.formattingSettings.codexTheme.keepsReportColours();
         const flare = (hex: string): string => codex ? neonColorFor(hex, codex) : hex;
         // Rule 3 in this file's idiom: the pane value, the forced mode's own
         // default, and the sentinel that says "the user never touched it".
         const ink = (userHex: string, modeDefaultHex: string, sentinelHex: string): string =>
-            codex ? forcedInk(userHex, modeDefaultHex, codex, userHex === sentinelHex)
+            codex ? this.guardInk(userHex, modeDefaultHex, codex, userHex === sentinelHex)
                 : (userHex === sentinelHex ? modeDefaultHex : userHex);
         // Rule 2, guarded, in the same idiom. NOTE the Auto branch is spelled
         // out rather than handed to forcedChrome: forcedChrome returns the
@@ -1478,7 +1493,7 @@ export class Visual implements IVisual {
             // that question, and it asks it of the value that was actually
             // resolved, so a rule reaching the row by any path the presence
             // test cannot see still counts as data.
-            const automaticDirection = inkOverride || (row.direction === "positive"
+            const automaticDirection = (inkOverride && !keepColours) || (row.direction === "positive"
                 ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositiveColor, positiveColor)
                 : row.direction === "negative" ? comp.negativeColor.value.value === "#e60e22"
                     : comp.neutralColor.value.value === "#5e5d5a");
@@ -1749,7 +1764,7 @@ export class Visual implements IVisual {
                 // colour below), so the fallback is the same black/white
                 // readableInk() would have picked for this surface.
                 const endpointOverrideInk = endpointLabelColorOverride && codex
-                    ? forcedInk(endpointLabelColorOverride,
+                    ? this.guardInk(endpointLabelColorOverride,
                         contrastInk(this.currentSurface, "#000000", "#ffffff"), codex, false)
                     : endpointLabelColorOverride;
                 const thenFill = this.isHighContrast
@@ -1911,7 +1926,7 @@ export class Visual implements IVisual {
                 // and judging it against the card behind the chip would pass an
                 // ink that vanishes on the chip itself.
                 const badgeOverrideInk = badgeColorOverride && codex
-                    ? forcedInk(badgeColorOverride, contrastInk(badgeSurface, "#000000", "#ffffff"),
+                    ? this.guardInk(badgeColorOverride, contrastInk(badgeSurface, "#000000", "#ffffff"),
                         { ...codex, surfaceHex: badgeSurface }, false)
                     : badgeColorOverride;
                 const badgeFill = this.isHighContrast
@@ -2030,7 +2045,7 @@ export class Visual implements IVisual {
             const titleDefault = this.readableInk(
                 this.currentTheme === "dark" ? surfaceTokens("dark").text : "#1a1a2e");
             const adaptiveTitle = this.codex
-                ? forcedInk(setTitle, titleDefault, this.codex, setTitle === "#1a1a2e")
+                ? this.guardInk(setTitle, titleDefault, this.codex, setTitle === "#1a1a2e")
                 : (setTitle === "#1a1a2e" ? titleDefault : setTitle);
             this.titleEl.style.color = this.isHighContrast
                 ? this.highContrastForeground

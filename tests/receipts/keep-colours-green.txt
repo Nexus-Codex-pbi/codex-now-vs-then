@@ -1,0 +1,30 @@
+ 22:11:21 up 49 days,  7:36, 11 users,  load average: 29.66, 28.07, 23.23
+build=0
+  C00 384/384 identical to d8742a2 (2 fixtures x 4 marks x 6 looks x 2 colour sets x 4 variants)
+PASS C00 CONTROL: properties absent / keepReportColours false / show true / both = the head, DOM + PNG + host calls
+  K01 category: 72 site-renders; keep off replaced in 44; keep on differs from Automatic in 0
+  K01 now value: 54 site-renders; keep off replaced in 33; keep on differs from Automatic in 0
+  K01 then value: 54 site-renders; keep off replaced in 33; keep on differs from Automatic in 0
+  K01 badge: 54 site-renders; keep off replaced in 37; keep on differs from Automatic in 0
+  K01 endpoint label: 36 site-renders; keep off replaced in 22; keep on differs from Automatic in 0
+  K01 title: 72 site-renders; keep off replaced in 44; keep on differs from Automatic in 0
+  K01 positive: 54 site-renders; keep off replaced in 37; keep on differs from Automatic in 0
+  K01 negative: 54 site-renders; keep off replaced in 37; keep on differs from Automatic in 0
+  K01 neutral: 54 site-renders; keep off replaced in 37; keep on differs from Automatic in 0
+  K01 positive rule: 54 site-renders; keep off replaced in 37; keep on differs from Automatic in 0
+  K01 now value rule: 54 site-renders; keep off replaced in 0; keep on differs from Automatic in 0
+  K01 keep OFF (today's guard): 361/612 site-renders paint fewer texts in the set colour than Automatic
+  K01 not drawn as text in that mark (skipped, Automatic paints 0): [('badge', 'tapered'), ('endpoint label', 'tapered'), ('endpoint label', 'trail'), ('negative', 'tapered'), ('neutral', 'tapered'), ('now value', 'trail'), ('now value rule', 'trail'), ('positive', 'tapered'), ('positive rule', 'tapered'), ('then value', 'trail')]
+PASS K01 Keep report colours on: every guarded site keeps its set colour (static or rule, hex or name) in Dark, Neon, Light
+  K02 Green: off ['rgb(232, 230, 255)'] on ['rgb(0, 128, 0)']
+  K02 Orange: off ['rgb(232, 230, 255)'] on ['rgb(255, 165, 0)']
+  K02 Red: off ['rgb(232, 230, 255)'] on ['rgb(255, 0, 0)']
+PASS K02 Keep report colours: the owner case, Value Color Green / Orange / Red on Dark, as rule-shaped card-level objects
+  K03 28/28 hold
+PASS K03 Keep report colours: untouched defaults identical on/off (forced modes), Automatic identical on/off, high contrast wins
+4 passed, 0 failed
+
+real	10m54.178s
+user	4m32.634s
+sys	0m52.593s
+ 22:22:24 up 49 days,  7:47, 11 users,  load average: 31.31, 33.60, 28.79
