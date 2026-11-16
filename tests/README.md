@@ -18,7 +18,17 @@ python3 tests/pane_check.py               # PANE: format pane vs unchanged main,
 python3 tests/padding_tests.py            # Content padding tests P01-P07 (P01 builds the pre-change head 10d453e)
 bash tests/padding_mutations.sh           # can P02-P06 fail? one source mutation each
 python3 tests/padding_measure.py          # print the canvas and ink insets per mode / side / size
+python3 tests/keep_bg_tests.py            # C00 head control + Keep report colours K01-K03 (C00 builds d8742a2)
+bash tests/keep_bg_mutations.sh           # can K01-K03 fail? one source mutation each
+python3 tests/schema_check.py             # capabilities vs d8742a2: only the listed properties added, order kept
+bash tests/comet_mutations.sh             # can the Comet tests T04-T24 fail? seven source mutations
 ```
+
+## Keep report colours
+
+`codexTheme.keepReportColours` (bool, default false, shown only when Dark / Light / Neon is forced). A conditional-formatting rule result and a static swatch arrive on the same `metadata.objects` field, so the forced-mode guard (`forcedInk`) cannot exempt a rule; with the toggle on, every `forcedInk` site paints an explicitly set colour as set (`guardInk` in `src/visual.ts`), and an explicitly set direction colour no longer arms the readability guard on its text. Untouched defaults still take the mode ink; high contrast still wins. K01 attributes painted text colours to sites by giving the three sites of one render three different canonical colours (Green and #008000 are the same colour, so they never share a render). `host.js` can deliver per-category objects (`instanceObjects`, the wildcard-selector rule path) and a palette foreground (`paletteForeground`).
+
+Every mount in `keep_bg_tests.py` starts a new page realm: the Comet gradient ids count Visual instances, so a reused page gives different DOM for the same config.
 
 ## Content padding
 

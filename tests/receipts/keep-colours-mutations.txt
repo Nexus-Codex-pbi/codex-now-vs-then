@@ -1,0 +1,24 @@
+ 22:23:52 up 49 days,  7:49, 11 users,  load average: 28.29, 32.17, 28.71
+== MUTATION MA1-keep-ignored (K01,K02)
+FAIL K01 213/612 site-renders lose the set colour with the toggle on: ['category dark dumbbell Green: on 0 auto 6', 'now value dark dumbbell Orange: on 0 auto 6', 'then value dark dumbbell Red: on 0 auto 6', 'category ne
+FAIL K02 Now value on Dark with the toggle on: ["Green: ['rgb(232, 230, 255)']", "Orange: ['rgb(232, 230, 255)']", "Red: ['rgb(232, 230, 255)']"]
+0 passed, 2 failed
+== MUTATION MA2-keep-in-auto-only (K01)
+FAIL K01 361/612 site-renders lose the set colour with the toggle on: ['category dark dumbbell Green: on 0 auto 6', 'now value dark dumbbell Orange: on 0 auto 6', 'then value dark dumbbell Red: on 0 auto 6', 'category ne
+0 passed, 1 failed
+== MUTATION MA3-keep-takes-defaults (K03)
+FAIL K03 ['default dumbbell dark', 'default dumbbell neon', 'default dumbbell light', 'default tapered dark', 'default tapered neon', 'default tapered light']
+0 passed, 1 failed
+== MUTATION MA4-direction-keep-ignored-dumbbell (K01)
+FAIL K01 52/612 site-renders lose the set colour with the toggle on: ['positive dark dumbbell Green: on 0 auto 6', 'negative dark dumbbell Orange: on 0 auto 4', 'neutral dark dumbbell Red: on 6 auto 8', 'positive neon du
+0 passed, 1 failed
+== MUTATION MA5-direction-keep-ignored-comet (K01)
+FAIL K01 96/612 site-renders lose the set colour with the toggle on: ['positive dark arrow Green: on 0 auto 3', 'negative dark arrow Orange: on 0 auto 2', 'neutral dark arrow Red: on 0 auto 1', 'positive neon arrow Green
+0 passed, 1 failed
+src clean after mutations
+
+real	22m13.063s
+user	9m29.848s
+sys	1m42.911s
+EXIT=0
+ 22:46:05 up 49 days,  8:11, 11 users,  load average: 22.81, 22.61, 26.21
