@@ -533,8 +533,11 @@ export class Visual implements IVisual {
             const rendered = state.rendered;
             // Comet only: the host marked the data as segmented, or the category cap was reached,
             // so the rows received may not be all the rows there are.
-            const cometIncomplete = !isDumbbell && (!!dataView?.metadata?.segment
-                || (this.categoricalCategories?.values?.length ?? 0) >= CATEGORY_CAP);
+            let cometIncomplete = false;
+            if (!isDumbbell) {
+                cometIncomplete = !!dataView?.metadata?.segment
+                    || (this.categoricalCategories?.values?.length ?? 0) >= CATEGORY_CAP;
+            }
             if (!rendered) {
                 const p = this.contentPadding;
                 this.svg.attr("height", Math.max(0, this.contentFreeHeight()));
