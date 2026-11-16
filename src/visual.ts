@@ -745,8 +745,22 @@ export class Visual implements IVisual {
      *  this file does not restate. */
     private resolveTheme(): { css: string; surfaceHex: string; theme: Theme; codex: ResolvedCodexTheme } {
         const auto = this.resolveBackground();
-        const autoTheme: Theme = contrastInk(auto.surfaceHex, "#000000", "#ffffff") === "#000000" ? "light" : "dark";
+        let autoTheme: Theme = contrastInk(auto.surfaceHex, "#000000", "#ffffff") === "#000000" ? "light" : "dark";
         const palette = this.host.colorPalette as ISandboxExtendedColorPalette;
+        // Background > Show Background off: no fill in any mode (high contrast unchanged). A forced mode keeps its
+        // own ink. Automatic cannot use the saved Background Colour (it is not painted), so it takes its tone from
+        // the host palette: foreground lighter than background = dark tone, judged against the palette background.
+        // What the visual cannot see: a page coloured by hand (a dark canvas under a light report theme) leaves the
+        // palette background light, so the ink stays dark there.
+        const fillOff = !this.isHighContrast && this.formattingSettings.background.show.value === false;
+        let autoSurface = auto.surfaceHex;
+        if (fillOff) {
+            autoSurface = palette?.background?.value || "#ffffff";
+            const fgHex = palette?.foreground?.value;
+            autoTheme = fgHex
+                ? (contrastRatio(fgHex, "#000000") > contrastRatio(autoSurface, "#000000") ? "dark" : "light")
+                : (contrastInk(autoSurface, "#000000", "#ffffff") === "#000000" ? "light" : "dark");
+        }
         const legacyHex = (this.formattingSettings.styleCard.backgroundColor.value?.value || "").trim();
         const codex = resolveCodexTheme(this.formattingSettings.codexTheme, {
             hcActive: this.isHighContrast,
@@ -756,7 +770,12 @@ export class Visual implements IVisual {
             behindHex: legacyHex || palette?.background?.value || "#ffffff",
         });
         if (codex.mode === "auto") {
-            return { css: auto.css, surfaceHex: auto.surfaceHex, theme: autoTheme, codex };
+            return fillOff
+                ? { css: "transparent", surfaceHex: autoSurface, theme: autoTheme, codex }
+                : { css: auto.css, surfaceHex: auto.surfaceHex, theme: autoTheme, codex };
+        }
+        if (fillOff) {
+            return { css: "transparent", surfaceHex: codex.surfaceHex, theme: codex.theme, codex };
         }
         return {
             css: legacyHex

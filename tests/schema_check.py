@@ -19,6 +19,7 @@ ADDED = {
         'description': 'In Dark, Light and Neon modes, keep every colour set in this report (including conditional '
                        'formatting) instead of replacing low-contrast ones',
         'type': {'bool': True}},
+    ('background', 'show'): {'displayName': 'Show Background', 'type': {'bool': True}},
 }
 # Teeth: --only codexTheme.keepReportColours checks one addition (the other must then show as a difference).
 _only = {tuple(k.split('.')) for k in sys.argv[sys.argv.index('--only') + 1].split(',')} if '--only' in sys.argv else None

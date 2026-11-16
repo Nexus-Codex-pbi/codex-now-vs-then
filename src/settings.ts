@@ -489,6 +489,18 @@ class ContentPaddingCard extends FormattingSettingsCard {
     slices: Array<FormattingSettingsSlice> = [this.top, this.right, this.bottom, this.left];
 }
 
+/** The shared Background card plus a top-level Show Background toggle (default on = today), extended here so
+ *  src/shared stays untouched. Off: no fill is painted in any mode, whatever Colour / Transparency (or the legacy
+ *  Style background) say; high contrast is unchanged. */
+export class NvtBackgroundSettings extends BackgroundSettings {
+    show = new formattingSettings.ToggleSwitch({
+        name: "show",
+        displayName: "Show Background",
+        value: true,
+    });
+    topLevelSlice = this.show;
+}
+
 /** The shared Codex Theme card plus Keep report colours, extended here so src/shared stays untouched. A
  *  conditional-formatting rule result and a static swatch arrive on the same field, so the forced-mode contrast
  *  guard cannot exempt a rule on its own; this opt-in keeps every colour the report set. Shown only when a mode is
@@ -529,7 +541,7 @@ export class VisualFormattingSettingsModel extends FormattingSettingsModel {
     labelCard = new LabelSettingsCard();
     styleCard = new StyleSettingsCard();
     axisCard = new AxisSettingsCard();
-    background = new BackgroundSettings();
+    background = new NvtBackgroundSettings();
     codexTheme = new NvtCodexThemeSettings();
     visualBorder = new BorderSettings();
 

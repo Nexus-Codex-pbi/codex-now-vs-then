@@ -32,10 +32,12 @@ STRINGS = json.loads((REPO / 'stringResources' / 'en-US' / 'resources.resjson').
 #   Comet mode (feat/comet-styles): the Mode and Style slices on the comparisonSettings card.
 #   Content padding: the whole contentPadding card.
 #   Keep report colours: one slice on the codexTheme card (shown only when a mode is forced).
+#   Show Background: the Background card's top-level toggle (an object slot on the card, not a group slice).
 EXCLUDE_SLICES = {
     'comparisonSettings.markStyle': 'Comet mode: Mode dropdown',
     'comparisonSettings.cometStyle': 'Comet mode: Style dropdown',
     'codexTheme.keepReportColours': 'Codex Theme: Keep report colours (shown only when a mode is forced)',
+    'background.show': 'Background: Show Background (the card\'s top-level toggle)',
 }
 EXCLUDE_CARDS = {
     'contentPadding': 'Content padding card',
@@ -51,6 +53,7 @@ STATES = {
     'title-on': {'titleSettings': {'showTitle': True, 'titleText': 'T'}},
     'codex-dark': {'codexTheme': {'mode': 'dark'}},
     'codex-light-neon': {'codexTheme': {'mode': 'light', 'neon': True}},
+    'background-off': {'background': {'show': False}},
 }
 
 SERIALISE = """() => {
