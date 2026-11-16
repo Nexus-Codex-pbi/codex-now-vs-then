@@ -1,0 +1,39 @@
+ 23:17:25 up 49 days,  8:42, 11 users,  load average: 21.00, 21.66, 22.62
+PASS T04 1180.2.4 battery, all modes
+   overflow-row: before Infinity=True NaN=True -> after Infinity=False NaN=False
+   overflow-pct: before Infinity=True NaN=False -> after Infinity=False NaN=False
+   overflow-span: before Infinity=False NaN=True -> after Infinity=False NaN=False
+PASS T05 overflow, all modes
+PASS T06 comet geometry
+PASS T07 cross-mode identity
+PASS T08 events
+PASS T09 gradient ids + high contrast
+PASS T10 formatting model
+PASS T11 cleanup and motion
+PASS T12 negative control: constant identity
+   trail gridline ticks checked against all text boxes: 816
+PASS T13 trail gridlines never touch text
+   arrowheads checked (non-zero rows, 3 themes, 2 viewports): 108
+PASS T14 arrow heads legible, tip at Now
+   finite-on-main fixtures drawn in full: 20
+PASS T15 R1 range guard validates only the used domains
+   connector width measured on arrow shaft, trail band and tapered tail
+PASS T16 R2 settings honoured in comet
+PASS T17 R3 incomplete-data notice
+PASS T18 R5 trail change text fits
+   text boxes checked inside the viewport over 144 comet cases
+PASS T19 text inside the viewport, all comet cases
+PASS T20 HC trail Then tick vs grid ticks
+PASS T21 trail change ink against the card surface
+   change text shapes over the width sweep: {'whole': 64, 'ellipsis': 11, 'first-part': 21, 'hidden': 0}
+PASS T22 Fix C change text keeps its unit or an ellipsis
+PASS T23 Percentage Change tooltip label, Tapered default
+   arrow custom-label cases with all three headings: 6
+PASS T24 Fix F arrow headings never overlap
+21 passed, 0 failed
+
+real	4m48.404s
+user	2m59.717s
+sys	0m36.426s
+EXIT=0
+ 23:22:14 up 49 days,  8:47, 11 users,  load average: 25.14, 23.67, 23.22

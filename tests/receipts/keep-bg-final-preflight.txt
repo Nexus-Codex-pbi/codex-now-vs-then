@@ -1,0 +1,37 @@
+ok   pbiAnnotatedTrend
+ok   pbiBulletChart
+       resubmission version bump: ADVISORY: staged 1.0.0.25 matches what Partner Center already has — bump before any resubmission
+ok   pbiCallbackCard
+       resubmission version bump: ADVISORY: staged 1.1.0.31 matches what Partner Center already has — bump before any resubmission
+ok   pbiControlChart
+ok   pbiDistributionComparison
+ok   pbiEqualiserBar
+       resubmission version bump: ADVISORY: staged 1.0.0.10 matches what Partner Center already has — bump before any resubmission
+ok   pbiForecastGap
+ok   pbiHeatmapMatrix
+       resubmission version bump: ADVISORY: staged 1.1.0.37 matches what Partner Center already has — bump before any resubmission
+ok   pbiIconGauge
+       resubmission version bump: ADVISORY: staged 1.0.0.10 matches what Partner Center already has — bump before any resubmission
+ok   pbiInsightCard
+ok   pbiKpiCard
+       resubmission version bump: ADVISORY: staged 1.1.0.26 matches what Partner Center already has — bump before any resubmission
+ok   pbiKpiSparklineCard
+ok   pbiKpiWall
+       resubmission version bump: ADVISORY: staged 1.1.0.8 matches what Partner Center already has — bump before any resubmission
+ok   pbiNowVsThen
+       resubmission version bump: ADVISORY: staged 1.1.0.30 matches what Partner Center already has — bump before any resubmission
+ok   pbiProgressBarCard
+       resubmission version bump: ADVISORY: staged 1.0.0.16 matches what Partner Center already has — bump before any resubmission
+ok   pbiSlicerBar
+       resubmission version bump: ADVISORY: staged 1.1.1.15 matches what Partner Center already has — bump before any resubmission
+ok   pbiSparklineTable
+       resubmission version bump: ADVISORY: staged 1.0.0.24 matches what Partner Center already has — bump before any resubmission
+ok   pbiStatusTimeline
+ok   pbiTimeBreakdown
+       resubmission version bump: ADVISORY: staged 1.1.0.15 matches what Partner Center already has — bump before any resubmission
+ok   pbiVarianceWaterfall
+       resubmission version bump: ADVISORY: staged 1.0.0.19 matches what Partner Center already has — bump before any resubmission
+ok   pbiZoneGauge
+----------------------------------------------------------------------
+note: no submitted-version record for 6 visual(s) — the version-bump rule was skipped for them (pbiAnnotatedTrend, pbiControlChart, pbiDistributionComparison, pbiForecastGap …)
+All 21 clean against 5 known findings.

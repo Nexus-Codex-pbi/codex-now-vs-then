@@ -1,0 +1,11 @@
+ 23:14:40 up 49 days,  8:40, 11 users,  load average: 19.58, 21.34, 22.71
+CONTROL absent: 30/30 identical (png compared: True)
+CONTROL dumbbell: 30/30 identical (png compared: True)
+CONTROL bogus: 30/30 identical (png compared: True)
+CONTROL defaults: 30/30 identical (png compared: True)
+
+real	1m48.722s
+user	1m19.311s
+sys	0m15.154s
+EXIT=0
+ 23:16:29 up 49 days,  8:41, 11 users,  load average: 23.86, 22.17, 22.84

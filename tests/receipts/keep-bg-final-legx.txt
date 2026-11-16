@@ -1,0 +1,10 @@
+ 23:16:52 up 49 days,  8:42, 11 users,  load average: 20.84, 21.60, 22.64
+LEGACY-EXTRA absent: 10/10 identical to main
+LEGACY-EXTRA dumbbell: 10/10 identical to main
+LEGACY-EXTRA bogus: 10/10 identical to main
+
+real	0m26.182s
+user	0m18.511s
+sys	0m4.464s
+EXIT=0
+ 23:17:18 up 49 days,  8:42, 11 users,  load average: 21.91, 21.85, 22.69

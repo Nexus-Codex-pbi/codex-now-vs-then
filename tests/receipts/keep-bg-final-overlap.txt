@@ -1,0 +1,8 @@
+ 23:34:57 up 49 days,  9:00, 11 users,  load average: 18.35, 21.30, 22.51
+108 cases, 0 with problems
+
+real	1m20.373s
+user	0m50.661s
+sys	0m10.543s
+EXIT=0
+ 23:36:17 up 49 days,  9:01, 11 users,  load average: 27.49, 23.19, 23.06

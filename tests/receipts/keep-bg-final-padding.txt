@@ -1,0 +1,19 @@
+ 23:23:01 up 49 days,  8:48, 11 users,  load average: 20.54, 22.62, 22.88
+  P01 compared 432 renders against 10d453e (DOM sha256 + PNG sha256): 432 identical
+PASS P01 T1 absent == pre-change head (DOM + PNG)
+  P02 64 side/size/mode/title combinations exact
+PASS P02 T2 each side moves its edge by exactly N
+  P03 144 renders clean (4 modes x 6 fixtures x narrow/wide x padding 0/8/32)
+PASS P03 T3 nothing crosses the padded box
+PASS P04 T4 right-click in every padding strip
+  P05 4 of 4 starved cases yielded and kept the zero-padding content state; wide cases applied 64 in full
+PASS P05 T5 starvation: padding yields first
+PASS P06 T6 odd values clamp
+PASS P07 T7 composes with rowSpacing / perCategoryPadding
+7 passed, 0 failed
+
+real	11m28.045s
+user	7m1.475s
+sys	1m26.513s
+EXIT=0
+ 23:34:29 up 49 days,  8:59, 11 users,  load average: 18.71, 21.64, 22.66
