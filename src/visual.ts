@@ -164,6 +164,15 @@ export class Visual implements IVisual {
 
     // v3 theme captured for renderTitle() (D-16 adaptive title default).
     private currentTheme: Theme = "light";
+    /** The theme the accents (direction marks, corner brackets, glow) take: the forced mode's own, also with the
+     *  fill off; otherwise currentTheme. */
+    private accentTheme: Theme = "light";
+    private fillOff = false;
+    private pageInk = "#000000";
+    /** The forced mode's own surface with the fill off (the neutral mark is judged on it); otherwise the surface. */
+    private accentSurface = "#ffffff";
+    /** Show Background off under a forced mode (never under high contrast). */
+    private forcedOff = false;
     private currentSurface = "#ffffff";
 
     // Nexus Codex Theme (#819): the ONE resolved theme object for this
@@ -350,6 +359,10 @@ export class Visual implements IVisual {
             this.currentBackgroundCss = background.css;
             const theme: Theme = background.theme;
             this.currentTheme = theme;
+            this.accentTheme = background.accentTheme;
+            this.fillOff = background.fillOff;
+            this.accentSurface = background.accentSurface;
+            this.forcedOff = background.fillOff && this.formattingSettings.codexTheme.currentMode() !== "auto";
             // A forced mode owns the text inks (category labels, Now/Then
             // values, the visual title, axis titles) it was never given — an
             // untouched pane default is not a choice about the Codex surface —
@@ -370,14 +383,14 @@ export class Visual implements IVisual {
 
             // Corner-bracket re-tint each update (created once in the constructor).
             applyCardSignature(this.cornerSignature, this.formattingSettings.cardSignature, {
-                autoHex: neonColorFor(accentToken(theme), codex),
+                autoHex: neonColorFor(accentToken(this.accentTheme), codex),
                 flareHex: flareHexFor(codex),
                 hcActive: hc.active,
                 hcColor: hc.color,
                 mirror: true,
                 // Neon hands the card signature the card's glow budget; every
                 // other mode keeps the shipped dark-only 55 / light-only 0.
-                glowMix: hc.active ? 0 : codex.neon ? codex.glow : (theme === "dark" ? 55 : 0),
+                glowMix: hc.active ? 0 : codex.neon ? codex.glow : (this.accentTheme === "dark" ? 55 : 0),
                 muted: false,
             });
 
@@ -402,7 +415,7 @@ export class Visual implements IVisual {
             if (rows.length === 0 || rangeOverflow) {
                 this.titleEl.style.display = "none";
                 applyCardSignature(this.cornerSignature, this.formattingSettings.cardSignature, {
-                    autoHex: neonColorFor(accentToken(theme), codex), hcActive: hc.active, hcColor: hc.color, mirror: true, muted: true,
+                    autoHex: neonColorFor(accentToken(this.accentTheme), codex), hcActive: hc.active, hcColor: hc.color, mirror: true, muted: true,
                     flareHex: flareHexFor(codex),
                 });
                 this.renderEmpty(Math.max(0, sc.clientWidth - requestedPadding.left - requestedPadding.right),
@@ -433,7 +446,7 @@ export class Visual implements IVisual {
             // the fx helper (which returns its seed when no rule) resolves
             // to the design colour, not the legacy teal (#007064).
             const posSeed = positiveColorSlice.value.value === "#007064"
-                ? directionColor(1, theme) : positiveColorSlice.value.value;
+                ? directionColor(1, this.accentTheme) : positiveColorSlice.value.value;
             this.positiveColorHelper = new ColorHelper(
                 this.host.colorPalette,
                 { objectName: "comparisonSettings", propertyName: "positiveColor" },
@@ -743,13 +756,15 @@ export class Visual implements IVisual {
      *  contrast never reaches here as a forced mode — the shared resolver
      *  collapses to Auto whenever the host is in HC, which is the one HC rule
      *  this file does not restate. */
-    private resolveTheme(): { css: string; surfaceHex: string; theme: Theme; codex: ResolvedCodexTheme } {
+    private resolveTheme(): { css: string; surfaceHex: string; theme: Theme; codex: ResolvedCodexTheme; accentTheme: Theme; accentSurface: string; fillOff: boolean } {
         const auto = this.resolveBackground();
         let autoTheme: Theme = contrastInk(auto.surfaceHex, "#000000", "#ffffff") === "#000000" ? "light" : "dark";
         const palette = this.host.colorPalette as ISandboxExtendedColorPalette;
-        // Background > Show Background off: no fill in any mode (high contrast unchanged). A forced mode keeps its
-        // own ink. Automatic cannot use the saved Background Colour (it is not painted), so it takes its tone from
-        // the host palette: foreground lighter than background = dark tone, judged against the palette background.
+        // Background > Show Background off: no fill in any mode (high contrast unchanged). Everything that sits on
+        // the bare page (text, track, gridlines, rings, pills) is resolved exactly as Automatic resolves it from the
+        // host palette: the saved Background Colour is not painted, so the tone comes from the palette (foreground
+        // lighter than background = dark tone) judged against the palette background. A forced mode keeps only its
+        // accents: the direction marks, the corner brackets and the neon glow (accentTheme).
         // What the visual cannot see: a page coloured by hand (a dark canvas under a light report theme) leaves the
         // palette background light, so the ink stays dark there.
         const fillOff = !this.isHighContrast && this.formattingSettings.background.show.value === false;
@@ -769,13 +784,19 @@ export class Visual implements IVisual {
             autoTransparencyPct: this.formattingSettings.background.transparency.value ?? 100,
             behindHex: legacyHex || palette?.background?.value || "#ffffff",
         });
-        if (codex.mode === "auto") {
-            return fillOff
-                ? { css: "transparent", surfaceHex: autoSurface, theme: autoTheme, codex }
-                : { css: auto.css, surfaceHex: auto.surfaceHex, theme: autoTheme, codex };
-        }
         if (fillOff) {
-            return { css: "transparent", surfaceHex: codex.surfaceHex, theme: codex.theme, codex };
+            const fgHex = palette?.foreground?.value;
+            this.pageInk = fgHex && contrastRatio(fgHex, autoSurface) >= 3 ? fgHex
+                : contrastInk(autoSurface, "#000000", "#ffffff");
+            return {
+                css: "transparent", surfaceHex: autoSurface, theme: autoTheme, fillOff,
+                accentTheme: codex.mode === "auto" ? autoTheme : codex.theme,
+                accentSurface: codex.mode === "auto" ? autoSurface : codex.surfaceHex,
+                codex: { ...codex, mode: "auto", theme: autoTheme, surfaceHex: autoSurface },
+            };
+        }
+        if (codex.mode === "auto") {
+            return { css: auto.css, surfaceHex: auto.surfaceHex, theme: autoTheme, codex, accentTheme: autoTheme, accentSurface: auto.surfaceHex, fillOff };
         }
         return {
             css: legacyHex
@@ -784,7 +805,33 @@ export class Visual implements IVisual {
             surfaceHex: codex.surfaceHex,
             theme: codex.theme,
             codex,
+            accentTheme: codex.theme,
+            accentSurface: codex.surfaceHex,
+            fillOff,
         };
+    }
+
+    /** Show Background off: a track or gridline sits on the bare page, so a token that does not separate from the
+     *  page (1.35:1 after its own opacity; 1.3 is the floor) is replaced by the page colour moved toward the palette
+     *  ink until it does. Fill on: the token unchanged. */
+    private pageChrome(css: string, opacity: number): string {
+        if (!this.fillOff) return css;
+        const page = this.currentSurface;
+        const m = /^rgba?\(([^)]+)\)$/.exec(css.replace(/\s/g, ""));
+        let hex = css;
+        let alpha = 1;
+        if (m) {
+            const p = m[1].split(",").map(Number);
+            hex = "#" + p.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+            alpha = p.length > 3 ? p[3] : 1;
+        }
+        const separates = (h: string, a: number): boolean => contrastRatio(mix(page, h, a * opacity), page) >= 1.35;
+        if (separates(hex, alpha)) return css;
+        for (let step = 1; step < 20; step++) {
+            const lifted = mix(page, this.pageInk, step / 20);
+            if (separates(lifted, 1)) return lifted;
+        }
+        return this.pageInk;
     }
 
     /** The shared forcedInk guard, unless Codex Theme > Keep report colours is on under a forced mode: then an
@@ -906,11 +953,20 @@ export class Visual implements IVisual {
 
         // Direction law: untouched defaults take the design colours, a user pick still wins.
         let positiveColor = comp.positiveColor.value.value === "#007064"
-            ? directionColor(1, theme) : comp.positiveColor.value.value;
+            ? directionColor(1, this.accentTheme) : comp.positiveColor.value.value;
         let negativeColor = comp.negativeColor.value.value === "#e60e22"
-            ? directionColor(-1, theme) : comp.negativeColor.value.value;
+            ? directionColor(-1, this.accentTheme) : comp.negativeColor.value.value;
+        // Show Background off under a forced mode: direction TEXT (badge, change text, Now caption, pill) sits on
+        // the page and takes the page's direction colours, as Automatic would; the marks keep the mode's.
+        const pageDirections = this.forcedOff;
+        const textPositive = comp.positiveColor.value.value === "#007064" ? directionColor(1, theme) : positiveColor;
+        const textNegative = comp.negativeColor.value.value === "#e60e22" ? directionColor(-1, theme) : negativeColor;
         let neutralColor = comp.neutralColor.value.value === "#5e5d5a"
             ? this.secondaryInk() : comp.neutralColor.value.value;
+        // ...and the neutral MARK keeps the mode's muted ink (judged on the mode's own surface), while neutral text
+        // stays the page's.
+        const neutralMark = this.forcedOff && comp.neutralColor.value.value === "#5e5d5a"
+            ? mutedInk(contrastInk(this.accentSurface, "#000000", "#ffffff"), this.accentSurface) : neutralColor;
         const dotRadius = Math.max(3, comp.dotRadius.value);
 
         const reducedMotion = prefersReducedMotion();
@@ -931,7 +987,7 @@ export class Visual implements IVisual {
         const weightFor = (bold: boolean | undefined, restWeight: string): string => bold ? "700" : restWeight;
         const stack = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif";
 
-        let trackColor = chrome(style.trackColor.value.value, surfaceTokens(theme).track, "#1c1c3a");
+        let trackColor = chrome(style.trackColor.value.value, this.pageChrome(surfaceTokens(theme).track, 1), "#1c1c3a");
         if (this.isHighContrast) {
             trackColor = this.highContrastForeground;
             positiveColor = this.highContrastForeground;
@@ -979,13 +1035,16 @@ export class Visual implements IVisual {
                 ? this.highContrastForeground
                 : (this.positiveColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? positiveColor);
             const dir = row.direction === "positive" ? resolvedPositive
-                : row.direction === "negative" ? negativeColor : neutralColor;
+                : row.direction === "negative" ? negativeColor : (this.forcedOff ? neutralMark : neutralColor);
             const automaticDirection = (inkOverride && !keepColours) || (row.direction === "positive"
                 ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositive, positiveColor)
                 : row.direction === "negative" ? comp.negativeColor.value.value === "#e60e22"
                     : comp.neutralColor.value.value === "#5e5d5a");
             const { noBaselineOnly } = this.formatVariance(row as MetricRow);
-            const badgeDir = noBaselineOnly ? neutralColor : dir;
+            const textDir = !pageDirections ? dir
+                : row.direction === "positive" ? (isFxResolved(resolvedPositive, positiveColor) ? resolvedPositive : textPositive)
+                    : row.direction === "negative" ? textNegative : neutralColor;
+            const badgeDir = noBaselineOnly ? neutralColor : textDir;
             const badgeSurface = compositeOver(badgeDir, 88, this.currentSurface);
             const automaticBadge = noBaselineOnly ? comp.neutralColor.value.value === "#5e5d5a" : automaticDirection;
             // The same ink rule against a given surface: the badge tint for Arrow's pill, the card
@@ -1052,7 +1111,7 @@ export class Visual implements IVisual {
         const showGridlines = !!axisCard.showAxisGridlines.value;
         if (showGridlines && axisMode === "shared") extraHeight += 18;
 
-        const glowMix = hc.active ? 0 : codex?.neon ? codex.glow : (theme === "dark" ? 55 : 0);
+        const glowMix = hc.active ? 0 : codex?.neon ? codex.glow : (this.accentTheme === "dark" ? 55 : 0);
 
         return {
             svg: this.svg,
@@ -1085,7 +1144,7 @@ export class Visual implements IVisual {
             showTargetRange: !!axisCard.showTargetRange.value,
             sharedAxis: axisMode === "shared",
             showGridlines,
-            gridColor: this.isHighContrast ? this.highContrastForeground : surfaceTokens(theme).border,
+            gridColor: this.isHighContrast ? this.highContrastForeground : this.pageChrome(surfaceTokens(theme).border, 0.7),
             tickColor: this.isHighContrast ? this.highContrastForeground : this.secondaryInk(),
             showAxisTitles: !!axisCard.showAxisTitles.value,
             xAxisTitle: axisCard.xAxisTitle.value || "",
@@ -1253,11 +1312,20 @@ export class Visual implements IVisual {
         // Direction law (v2 design): increases lime, decreases magenta,
         // untouched only — a user pick still wins.
         let positiveColor = comp.positiveColor.value.value === "#007064"
-            ? directionColor(1, theme) : comp.positiveColor.value.value;
+            ? directionColor(1, this.accentTheme) : comp.positiveColor.value.value;
         let negativeColor = comp.negativeColor.value.value === "#e60e22"
-            ? directionColor(-1, theme) : comp.negativeColor.value.value;
+            ? directionColor(-1, this.accentTheme) : comp.negativeColor.value.value;
+        // Show Background off under a forced mode: direction TEXT (badge, change text, Now caption, pill) sits on
+        // the page and takes the page's direction colours, as Automatic would; the marks keep the mode's.
+        const pageDirections = this.forcedOff;
+        const textPositive = comp.positiveColor.value.value === "#007064" ? directionColor(1, theme) : positiveColor;
+        const textNegative = comp.negativeColor.value.value === "#e60e22" ? directionColor(-1, theme) : negativeColor;
         let neutralColor = comp.neutralColor.value.value === "#5e5d5a"
             ? this.secondaryInk() : comp.neutralColor.value.value;
+        // ...and the neutral MARK keeps the mode's muted ink (judged on the mode's own surface), while neutral text
+        // stays the page's.
+        const neutralMark = this.forcedOff && comp.neutralColor.value.value === "#5e5d5a"
+            ? mutedInk(contrastInk(this.accentSurface, "#000000", "#ffffff"), this.accentSurface) : neutralColor;
         const connectorWidth = Math.max(1, comp.connectorWidth.value);
         const dotRadius = Math.max(3, comp.dotRadius.value);
         // v3 motion (§6): the now-dot's travel settles ONCE, capped at
@@ -1335,7 +1403,7 @@ export class Visual implements IVisual {
         // 1.3:1 (a track only has to be visible, not readable), instead of the
         // picker going inert. Auto is untouched, and the marks, band and chip
         // fills stay the user's.
-        let trackColor = chrome(style.trackColor.value.value, surfaceTokens(theme).track, "#1c1c3a");
+        let trackColor = chrome(style.trackColor.value.value, this.pageChrome(surfaceTokens(theme).track, 1), "#1c1c3a");
         const trackHeight = Math.max(1, style.trackHeight.value);
         const rowSpacing = Math.max(4, style.rowSpacing.value);
 
@@ -1477,7 +1545,7 @@ export class Visual implements IVisual {
             return true;
         }) : [];
         if (showGridlines) {
-            const gridColor = this.isHighContrast ? this.highContrastForeground : surfaceTokens(theme).border;
+            const gridColor = this.isHighContrast ? this.highContrastForeground : this.pageChrome(surfaceTokens(theme).border, 0.7);
             gridTickValues.forEach((v) => {
                 this.svg.append("line")
                     .classed("axis-gridline", true)
@@ -1500,7 +1568,10 @@ export class Visual implements IVisual {
                 ? this.highContrastForeground
                 : (this.positiveColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? positiveColor);
             const dirColor = row.direction === "positive" ? resolvedPositiveColor
-                : row.direction === "negative" ? negativeColor : neutralColor;
+                : row.direction === "negative" ? negativeColor : (this.forcedOff ? neutralMark : neutralColor);
+            const textDir = !pageDirections ? dirColor
+                : row.direction === "positive" ? (isFxResolved(resolvedPositiveColor, positiveColor) ? resolvedPositiveColor : textPositive)
+                    : row.direction === "negative" ? textNegative : neutralColor;
             // #819: a forced Codex mode also arms the readability guard that
             // the automatic direction colour already gets — the guard only
             // ever applies to the TEXT (endpoint caption, badge label); the
@@ -1733,7 +1804,7 @@ export class Visual implements IVisual {
             // The BEVEL fill was already the direction colour for the same
             // reason. Outside Neon the shipped dark-only 55 / light-only 0
             // budget is unchanged, and high contrast gets no glow at all (§8).
-            const glowMix = hc.active ? 0 : codex?.neon ? codex.glow : (theme === "dark" ? 55 : 0);
+            const glowMix = hc.active ? 0 : codex?.neon ? codex.glow : (this.accentTheme === "dark" ? 55 : 0);
             const glowHex = dirColor;
             const nowDot = g.append("circle")
                 .attr("cx", nowX).attr("cy", dumbbellY)
@@ -1791,7 +1862,7 @@ export class Visual implements IVisual {
                     : (endpointOverrideInk || neutralColor);
                 const nowFill = this.isHighContrast
                     ? this.highContrastForeground
-                    : (endpointOverrideInk || (automaticDirection ? this.readableInk(dirColor) : dirColor));
+                    : (endpointOverrideInk || (automaticDirection ? this.readableInk(textDir) : textDir));
                 const thenWeight = endpointLabelBold ? "700" : "400";
                 const nowWeight = endpointLabelBold ? "700" : "600";
 
@@ -1893,7 +1964,7 @@ export class Visual implements IVisual {
                 // still a real reading, so it keeps its arrow and direction
                 // colour and only the percent slot goes to the em-dash.
                 const { varText, arrow, noBaselineOnly } = this.formatVariance(row);
-                const badgeDirColor = noBaselineOnly ? neutralColor : dirColor;
+                const badgeDirColor = noBaselineOnly ? neutralColor : textDir;
 
                 // Badge background pill
                 const pillWidth = badgeWidths[idx];

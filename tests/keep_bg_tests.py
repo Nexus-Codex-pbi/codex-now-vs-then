@@ -10,8 +10,11 @@ static swatch arrive on the same metadata.objects field, so they cannot be told 
 takes the mode ink; high contrast still wins.
 
 background.show (bool, default true): off paints no fill. Border, corner brackets, glow, the edge-to-edge root and
-right-click on empty space are unchanged. Ink with the fill off: a forced mode keeps its own ink; Automatic takes
-its tone from the host palette (foreground judged against background), not from the saved Background Colour.
+right-click on empty space are unchanged. With the fill off, every mode resolves what sits on the bare page (text,
+track, gridlines, rings, pills, direction text) exactly as Automatic does from the host palette (foreground judged
+against background), never from the saved Background Colour or the Codex surface; track and gridlines are lifted
+toward the palette ink until they separate from the page (B05). A forced mode keeps only its accents: direction
+marks, corner brackets, neon glow (B01). Keep report colours also keeps a report-set Track Color (K04).
 
 C00 builds $KB_BASE_REF (default d8742a2, the head this work started from) in a temporary worktree under
 $NVT_OUT/kb-base (removed afterwards) unless that bundle already exists, and requires DOM, PNG and host receipts
