@@ -229,6 +229,11 @@ def assert_distinct_keys(info, label):
     check(info['keys'] == [f'cat:{i}' for i in info['rawIndex']], f'{label}: keys {info["keys"]} do not match raw category indexes {info["rawIndex"]}')
 
 
+def comet_minus(value):
+    """Item 1 (Desktop round 1): the dumbbell's sign hyphen is U+2212 in the Comet styles; nothing else differs."""
+    return json.loads(re.sub(r'(?<![\w])-(?=[\d$])', '\u2212', json.dumps(value, ensure_ascii=False)))
+
+
 def t07(browser):
     for fx in ('sort', 'downgood'):
         ref = collect_identity(browser, fx, 'dumbbell')
@@ -239,7 +244,8 @@ def t07(browser):
             got = collect_identity(browser, fx, mode)
             assert_distinct_keys(got, f'{mode}/{fx}')
             for field in ('cats', 'aria', 'tooltips', 'selects', 'rawIndex'):
-                check(got[field] == ref[field], f'{mode}/{fx}: {field} differ from dumbbell\n  dumbbell {ref[field]}\n  {mode} {got[field]}')
+                want = comet_minus(ref[field]) if field in ('aria', 'tooltips') else ref[field]
+                check(got[field] == want, f'{mode}/{fx}: {field} differ from dumbbell\n  dumbbell {ref[field]}\n  {mode} {got[field]}')
 
 
 # ── T08 ──────────────────────────────────────────────────────────────────────────
