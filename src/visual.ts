@@ -125,6 +125,24 @@ function prefersReducedMotion(): boolean {
  *  gaps read identically (NEXUS cycle-09 §1). */
 const NO_VALUE = "—";
 
+/** A probe's font: the presentation attributes the measured text carries. */
+interface ProbeFont { size: number; family: string; weight: string; style?: string; decoration?: string; tabular?: boolean }
+interface TextBox { x: number; width: number }
+
+/** Keep a left/right text pair inside [min, max] and at least 8px apart.
+ *  Takes each text's x attribute and measured box; returns the new x
+ *  attributes (1180.2.4 — computed before the row is drawn). */
+function fitPairX(leftX: number, a: TextBox, rightX: number, b: TextBox, min: number, max: number): [number, number] {
+    const gap = 8;
+    let x = clamp(a.x, min, max - a.width);
+    let y = clamp(b.x, min, max - b.width);
+    if (x + a.width + gap > y) {
+        x = clamp((x + a.width + y) / 2 - gap / 2 - a.width, min, max - a.width - b.width - gap);
+        y = Math.max(y, x + a.width + gap);
+    }
+    return [leftX + x - a.x, rightX + y - b.x];
+}
+
 /** #657 — resolve the display unit. "default" reproduces the previous hardcoded per-format
  *  behaviour exactly (currency -> auto, number -> none, otherwise auto). */
 function unitFor(setting: string, effectiveFmt: string): string {
@@ -1244,6 +1262,9 @@ export class Visual implements IVisual {
         return width;
     }
 
+    /** Comet only (cometStyles.ts fitLabel): one drawn label truncated in place. The Dumbbell
+     *  path uses the batched fitCategoryLabels below (1180.2.4); the Comet renderers keep the
+     *  per-node fit they were built and tested with. */
     private fitCategoryLabel(node: SVGTextElement, width: number): void {
         if (node.getBBox().width <= width) return;
         const full = node.textContent || "";
@@ -1252,26 +1273,106 @@ export class Visual implements IVisual {
         let lo = 0, hi = chars.length;
         while (lo < hi) {
             const mid = Math.ceil((lo + hi) / 2);
-            node.textContent = chars.slice(0, mid).join("") + "\u2026";
+            node.textContent = chars.slice(0, mid).join("") + "…";
             if (node.getBBox().width <= width) lo = mid;
             else hi = mid - 1;
         }
-        node.textContent = chars.slice(0, lo).join("") + "\u2026";
+        node.textContent = chars.slice(0, lo).join("") + "…";
     }
 
-    private fitTextPair(first: SVGTextElement, second: SVGTextElement, firstOnLeft: boolean, min: number, max: number): void {
-        const left = firstOnLeft ? first : second;
-        const right = firstOnLeft ? second : first;
-        const a = left.getBBox(), b = right.getBBox();
-        const gap = 8;
-        let x = clamp(a.x, min, max - a.width);
-        let y = clamp(b.x, min, max - b.width);
-        if (x + a.width + gap > y) {
-            x = clamp((x + a.width + y) / 2 - gap / 2 - a.width, min, max - a.width - b.width - gap);
-            y = Math.max(y, x + a.width + gap);
+    // Policy 1180.2.4 (Many Rows): every getBBox() after a DOM change is a
+    // forced layout. v1.1.0.30 measured each row's strings one probe at a time
+    // and fitted each row's labels after inserting it into the growing chart,
+    // so render time grew with the square of the row count and the reviewer's
+    // 30,000-row table hung the visual. Per-row measurement now goes through
+    // the batched helpers below: append every probe, read them all in one
+    // layout, then remove them. Same getBBox numbers, one layout per pass.
+    private appendProbe(text: string, font: ProbeFont, x?: number, anchor?: string): SVGTextElement {
+        const probe = this.svg.append("text")
+            .attr("font-size", font.size + "px").attr("font-family", font.family).attr("font-weight", font.weight);
+        if (font.style) probe.attr("font-style", font.style);
+        if (font.decoration) probe.attr("text-decoration", font.decoration);
+        if (font.tabular) probe.style("font-feature-settings", TABULAR_NUMS);
+        if (x !== undefined) probe.attr("x", x).attr("text-anchor", anchor);
+        return probe.style("visibility", "hidden").text(text).node();
+    }
+
+    /** getBBox of texts placed at their own x and anchor, in one layout, one
+     *  probe per distinct (x, anchor, text) — the box is in the text's own
+     *  user space, so a probe with the same attributes reads the same box as
+     *  the drawn text (1180.2.4). */
+    private measureAnchoredBoxes(font: ProbeFont, items: [string, number, string][]): TextBox[] {
+        const keys = items.map(([text, x, anchor]) => `${x}\u0000${anchor}\u0000${text}`);
+        const probes = new Map<string, SVGTextElement>();
+        items.forEach(([text, x, anchor], i) => {
+            if (!probes.has(keys[i])) probes.set(keys[i], this.appendProbe(text, font, x, anchor));
+        });
+        const boxes = new Map<string, TextBox>();
+        probes.forEach((probe, key) => { const box = probe.getBBox(); boxes.set(key, { x: box.x, width: box.width }); });
+        probes.forEach(probe => probe.remove());
+        return keys.map(key => boxes.get(key));
+    }
+
+    /** Widths of many strings in one font, in one layout (1180.2.4). */
+    private measureTextWidths(texts: string[], font: ProbeFont): number[] {
+        const unique = Array.from(new Set(texts));
+        const probes = unique.map(text => this.appendProbe(text, font));
+        const widths = new Map(unique.map((text, i) => [text, probes[i].getBBox().width]));
+        probes.forEach(probe => probe.remove());
+        return texts.map(text => widths.get(text));
+    }
+
+    /** Truncate category names to `width` with an ellipsis, all rows at once
+     *  (1180.2.4), on probes in the still-empty svg rather than on labels
+     *  inside the full chart. The answer is still the longest prefix whose
+     *  measured "prefix\u2026" fits, but the search starts at the prefix the full
+     *  probe's own advances predict (getSubStringLength, no extra layout), so
+     *  most labels need two measured candidates instead of a whole binary
+     *  search; a wrong guess falls back to bisecting what is left. */
+    private fitCategoryLabels(texts: string[], width: number, font: ProbeFont): Map<string, string | null> {
+        const unique = Array.from(new Set(texts));
+        const probes = unique.map(text => this.appendProbe(text, font));
+        const ellipsisProbe = this.appendProbe("\u2026", font);
+        const fitted = new Map<string, string | null>();
+        const fullWidths = probes.map(probe => probe.getBBox().width);
+        const ellipsisWidth = ellipsisProbe.getBBox().width;
+        ellipsisProbe.remove();
+        // lo: longest prefix known to fit (0 needs no proof); hi: shortest known not to.
+        const jobs: { text: string; chars: string[]; lo: number; hi: number; tests: number[] }[] = [];
+        unique.forEach((text, i) => {
+            if (fullWidths[i] <= width) { fitted.set(text, null); return; }
+            const chars = Array.from(text);
+            const units: number[] = [0];
+            chars.forEach(ch => units.push(units[units.length - 1] + ch.length));
+            const addressable = probes[i].getNumberOfChars();
+            const predicted = (k: number) => probes[i].getSubStringLength(0, Math.min(units[k], addressable)) + ellipsisWidth;
+            let guess = 0;
+            for (let step = 1 << 30, k = 0; step > 0; step >>= 1) {
+                if (k + step < chars.length && predicted(k + step) <= width) { k += step; guess = k; }
+            }
+            const tests = [guess, guess + 1].filter(k => k > 0 && k < chars.length);
+            jobs.push({ text, chars, lo: 0, hi: chars.length, tests });
+        });
+        probes.forEach(probe => probe.remove());
+        let active = jobs.filter(job => job.hi - job.lo > 1);
+        while (active.length > 0) {
+            const pending: { job: typeof jobs[number]; k: number; probe: SVGTextElement }[] = [];
+            active.forEach(job => {
+                const tests = job.tests.filter(k => k > job.lo && k < job.hi);
+                if (tests.length === 0) tests.push(Math.ceil((job.lo + job.hi) / 2));
+                job.tests = [];
+                tests.forEach(k => pending.push({ job, k, probe: this.appendProbe(job.chars.slice(0, k).join("") + "\u2026", font) }));
+            });
+            const stepWidths = pending.map(({ probe }) => probe.getBBox().width);
+            pending.forEach(({ job, k, probe }, i) => {
+                probe.remove();
+                if (stepWidths[i] <= width) job.lo = Math.max(job.lo, k);
+                else job.hi = Math.min(job.hi, k);
+            });
+            active = active.filter(job => job.hi - job.lo > 1);
         }
-        left.setAttribute("x", String(Number(left.getAttribute("x")) + x - a.x));
-        right.setAttribute("x", String(Number(right.getAttribute("x")) + y - b.x));
+        jobs.forEach(job => fitted.set(job.text, job.chars.slice(0, job.lo).join("") + "\u2026"));
+        return fitted;
     }
 
     private renderDumbbell(rows: MetricRow[], width: number, animate: boolean,
@@ -1442,10 +1543,11 @@ export class Visual implements IVisual {
         // Layout calculations
         const margin = { left: 16, right: 16, top: 12, bottom: 8 };
         const categoryWidth = Math.min(width * 0.25, 160);
-        const badgeWidths = rows.map(row => {
+        const badgeTextWidths = this.measureTextWidths(rows.map(row => {
             const { arrow, varText } = this.formatVariance(row);
-            return Math.max(60, Math.ceil(this.measureTextWidth(`${arrow} ${varText}`, badgeFontSize, badgeFontFamily, badgeWeight)) + 20);
-        });
+            return `${arrow} ${varText}`;
+        }), { size: badgeFontSize, family: badgeFontFamily, weight: badgeWeight, tabular: true });
+        const badgeWidths = badgeTextWidths.map(w => Math.max(60, Math.ceil(w) + 20));
         const badgeWidth = showBadge ? Math.max(...badgeWidths) + 12 : 0;
         const chartLeft = margin.left + categoryWidth;
         const chartRight = width - margin.right - badgeWidth;
@@ -1455,9 +1557,11 @@ export class Visual implements IVisual {
             ? this.measureTextWidth(thenLabelText, endpointLabelFontSize, captionFamily, endpointLabelBold ? "700" : "400")
                 + this.measureTextWidth(nowLabelText, endpointLabelFontSize, captionFamily, endpointLabelBold ? "700" : "600") + 12
             : 0;
-        const valueWidths = rows.map(row =>
-            this.measureTextWidth(this.formatRowValue(row.thenValue, row), thenFontSize, thenFontFamily, thenWeightBase)
-            + this.measureTextWidth(this.formatRowValue(row.nowValue, row), valFontSize, valueFontFamily, valueWeight) + 12);
+        const thenWidths = this.measureTextWidths(rows.map(row => this.formatRowValue(row.thenValue, row)),
+            { size: thenFontSize, family: thenFontFamily, weight: thenWeightBase, tabular: true });
+        const nowWidths = this.measureTextWidths(rows.map(row => this.formatRowValue(row.nowValue, row)),
+            { size: valFontSize, family: valueFontFamily, weight: valueWeight, tabular: true });
+        const valueWidths = rows.map((_, i) => thenWidths[i] + nowWidths[i] + 12);
         if (chartWidth < Math.max(dotRadius * 2 + 16, captionWidth, ...valueWidths)) {
             this.svg.append("title").text("Not enough space to show comparison");
             if (width >= 180 && this.contentFreeHeight() >= 24) {
@@ -1556,6 +1660,45 @@ export class Visual implements IVisual {
                     .attr("opacity", this.isHighContrast ? 1 : 0.7);
             });
         }
+
+        // 1180.2.4 Many Rows: every row's text is fitted before any row is
+        // drawn — category names truncated in one batch, and each Then/Now
+        // caption and value pair kept inside the plot and apart from probes
+        // that carry the drawn text's own x, anchor and font.
+        const categoryFit = this.fitCategoryLabels(rows.map(row => String(row.category)), categoryWidth - 8,
+            { size: catFontSize, family: categoryFontFamily, weight: categoryWeight, style: categoryStyle, decoration: categoryDecoration });
+        const rowGeometry = rows.map(row => {
+            const rowScale = scaleForRow(row);
+            const thenX = chartLeft + rowScale(row.thenValue);
+            const nowX = chartLeft + rowScale(row.nowValue);
+            const dotsClose = Math.abs(nowX - thenX) < 60;
+            const thenOnLeft = thenX <= nowX;
+            return {
+                rowScale, thenX, nowX, dotsClose, thenOnLeft,
+                thenTextX: thenX + (dotsClose ? (thenOnLeft ? -4 : 4) : 0),
+                nowTextX: nowX + (dotsClose ? (thenOnLeft ? 4 : -4) : 0),
+                // Anchor each side away from the other when the dots are close.
+                thenAnchor: dotsClose ? (thenOnLeft ? "end" : "start") : "middle",
+                nowAnchor: dotsClose ? (thenOnLeft ? "start" : "end") : "middle",
+            };
+        });
+        const fitPairs = (thenFont: ProbeFont, thenTexts: string[], nowFont: ProbeFont, nowTexts: string[]): [number, number][] => {
+            const thenBoxes = this.measureAnchoredBoxes(thenFont, rowGeometry.map((geo, i) => [thenTexts[i], geo.thenTextX, geo.thenAnchor]));
+            const nowBoxes = this.measureAnchoredBoxes(nowFont, rowGeometry.map((geo, i) => [nowTexts[i], geo.nowTextX, geo.nowAnchor]));
+            return rowGeometry.map((geo, i) => {
+                if (geo.thenOnLeft) return fitPairX(geo.thenTextX, thenBoxes[i], geo.nowTextX, nowBoxes[i], chartLeft + 2, chartRight - 2);
+                const [nowX, thenX] = fitPairX(geo.nowTextX, nowBoxes[i], geo.thenTextX, thenBoxes[i], chartLeft + 2, chartRight - 2);
+                return [thenX, nowX];
+            });
+        };
+        const captionX = showLabels ? fitPairs(
+            { size: endpointLabelFontSize, family: captionFamily, weight: endpointLabelBold ? "700" : "400" }, rows.map(() => thenLabelText),
+            { size: endpointLabelFontSize, family: captionFamily, weight: endpointLabelBold ? "700" : "600" }, rows.map(() => nowLabelText)) : [];
+        const valueX = fitPairs(
+            { size: thenFontSize, family: thenFontFamily, weight: thenWeightBase, style: thenStyleBase, decoration: thenDecoration, tabular: true },
+            rows.map(row => fmtRowVal(row.thenValue, row)),
+            { size: valFontSize, family: valueFontFamily, weight: valueWeight, style: valueStyle, decoration: valueDecoration, tabular: true },
+            rows.map(row => fmtRowVal(row.nowValue, row)));
 
         // Render each row
         rows.forEach((row, idx) => {
@@ -1666,7 +1809,11 @@ export class Visual implements IVisual {
                 .attr("fill", catColor)
                 .attr("font-family", categoryFontFamily)
                 .text(row.category);
-            this.fitCategoryLabel(categoryLabel.node(), categoryWidth - 8);
+            const fittedCategory = categoryFit.get(String(row.category));
+            if (fittedCategory !== null) {
+                categoryLabel.node().setAttribute("aria-label", categoryLabel.node().textContent || "");
+                categoryLabel.node().textContent = fittedCategory;
+            }
 
             // ── Dumbbell area ──
             const dumbbellY = catFontSize + 8 + labelRowHeight + dumbbellHeight / 2;
@@ -1686,7 +1833,7 @@ export class Visual implements IVisual {
                 .attr("opacity", 1);
 
             // Mark coordinates always represent the scale; only labels may move.
-            const rowScale = scaleForRow(row);
+            const { rowScale, thenX, nowX, thenAnchor, nowAnchor } = rowGeometry[idx];
 
             // ── Per-row target range band (violet target token, §2) ──
             // Only when BOTH Target Range Low/High are bound for this row
@@ -1723,15 +1870,8 @@ export class Visual implements IVisual {
                 });
             }
 
-            const thenX = chartLeft + rowScale(row.thenValue);
-            const nowX = chartLeft + rowScale(row.nowValue);
-
             const leftX = Math.min(thenX, nowX);
             const rightX = Math.max(thenX, nowX);
-            const dotsClose = Math.abs(nowX - thenX) < 60;
-            const thenOnLeft = thenX <= nowX;
-            const thenTextX = thenX + (dotsClose ? (thenOnLeft ? -4 : 4) : 0);
-            const nowTextX = nowX + (dotsClose ? (thenOnLeft ? 4 : -4) : 0);
 
             // ── Animated connector line — opacity settles at 55% (§2 board
             // note: "reads as travel, not a bar") ──
@@ -1837,9 +1977,6 @@ export class Visual implements IVisual {
             const labelY = dumbbellY - dotRadius - 6;
 
             if (showLabels) {
-                // Anchor labels away from each other when dots are close
-                const thenLblAnchor = dotsClose ? (thenOnLeft ? "end" : "start") : "middle";
-                const nowLblAnchor = dotsClose ? (thenOnLeft ? "start" : "end") : "middle";
 
                 // High contrast wins over the user's Endpoint Label Color, the
                 // same way the badge and the numeric values already yield to it
@@ -1867,8 +2004,8 @@ export class Visual implements IVisual {
                 const nowWeight = endpointLabelBold ? "700" : "600";
 
                 const thenLbl = g.append("text")
-                    .attr("x", thenTextX).attr("y", labelY)
-                    .attr("text-anchor", thenLblAnchor)
+                    .attr("x", captionX[idx][0]).attr("y", labelY)
+                    .attr("text-anchor", thenAnchor)
                     .attr("font-size", endpointLabelFontSize + "px")
                     .attr("font-weight", thenWeight)
                     .attr("fill", thenFill)
@@ -1876,14 +2013,13 @@ export class Visual implements IVisual {
                     .text(thenLabelText);
 
                 const nowLbl = g.append("text")
-                    .attr("x", nowTextX).attr("y", labelY)
-                    .attr("text-anchor", nowLblAnchor)
+                    .attr("x", captionX[idx][1]).attr("y", labelY)
+                    .attr("text-anchor", nowAnchor)
                     .attr("font-size", endpointLabelFontSize + "px")
                     .attr("font-weight", nowWeight)
                     .attr("fill", nowFill)
                     .attr("font-family", "Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
                     .text(nowLabelText);
-                this.fitTextPair(thenLbl.node(), nowLbl.node(), thenOnLeft, chartLeft + 2, chartRight - 2);
 
                 if (dur > 0) {
                     thenLbl.attr("opacity", 0).transition().delay(delay).duration(dur * 0.3).attr("opacity", 1);
@@ -1894,10 +2030,9 @@ export class Visual implements IVisual {
             // ── Value labels below dots ──
             const valY = dumbbellY + dotRadius + Math.max(valFontSize, thenFontSize) + 4;
 
-            // Then value: anchor away from Now to avoid overlap
-            const thenAnchor = dotsClose ? (thenOnLeft ? "end" : "start") : "middle";
+            // Then value: anchored away from Now (rowGeometry)
             const thenValText = g.append("text")
-                .attr("x", thenTextX).attr("y", valY)
+                .attr("x", valueX[idx][0]).attr("y", valY)
                 .attr("text-anchor", thenAnchor)
                 .attr("font-size", thenFontSize + "px")
                 .attr("font-weight", thenWeightBase)
@@ -1916,9 +2051,8 @@ export class Visual implements IVisual {
             const resolvedNowValueColor = this.isHighContrast
                 ? this.highContrastForeground
                 : (this.valueColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? valColor);
-            const nowAnchor = dotsClose ? (thenOnLeft ? "start" : "end") : "middle";
             const nowValText = g.append("text")
-                .attr("x", nowTextX).attr("y", valY)
+                .attr("x", valueX[idx][1]).attr("y", valY)
                 .attr("text-anchor", nowAnchor)
                 .attr("font-size", valFontSize + "px")
                 .attr("font-weight", valueWeight)
@@ -1928,7 +2062,6 @@ export class Visual implements IVisual {
                 .attr("font-family", valueFontFamily)
                 .style("font-feature-settings", TABULAR_NUMS)
                 .text(fmtVal(row.nowValue));
-            this.fitTextPair(thenValText.node(), nowValText.node(), thenOnLeft, chartLeft + 2, chartRight - 2);
 
             // v3 motion (§6): the Then/Now value text settles via the
             // shared settle() helper (capped at MOTION_MAX_MS, skipped
