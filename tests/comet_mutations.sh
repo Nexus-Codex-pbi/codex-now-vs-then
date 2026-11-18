@@ -37,6 +37,9 @@ mut trail-full-height-gridlines ': { rowH, count: rows.length, top: trackCy - ba
 mut arrow-head-shrinks-to-the-move '`M${nowX} ${cy}L${nowX - s * ARROW_HEAD} ${cy - 4.5}L${nowX - s * ARROW_HEAD} ${cy + 4.5}Z`' '`M${nowX} ${cy}L${nowX - s * Math.min(8, Math.abs(dx))} ${cy - 4.5}L${nowX - s * Math.min(8, Math.abs(dx))} ${cy + 4.5}Z`'
 mut arrow-tip-off-now 'd", `M${nowX} ${cy}L${nowX - s * ARROW_HEAD}' 'd", `M${nowX - 2 * s} ${cy}L${nowX - s * ARROW_HEAD}'
 mut arrow-head-points-backward '`M${nowX} ${cy}L${nowX - s * ARROW_HEAD} ${cy - 4.5}L${nowX - s * ARROW_HEAD} ${cy + 4.5}Z`' '`M${nowX} ${cy}L${nowX + s * ARROW_HEAD} ${cy - 4.5}L${nowX + s * ARROW_HEAD} ${cy + 4.5}Z`'
+# Desktop 1 item 1: Comet negatives use U+2212 (T25). Restoring the hyphen must be caught.
+mut minus-restored-to-hyphen 'export const MINUS = "\u2212";' 'export const MINUS = "-";'
+mut minus-tooltip-skipped 'cometMinus((rowRef.change >= 0 ? "+" : "")' '((rowRef.change >= 0 ? "+" : "")'
 node "$HERE/build.cjs" > /dev/null 2>&1
 [ -z "$(git status --porcelain -- src)" ] && echo "src clean after mutations" || { echo "SRC DIRTY"; fail=1; }
 exit $fail

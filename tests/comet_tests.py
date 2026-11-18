@@ -884,6 +884,53 @@ def t24(browser):
     print(f'   arrow custom-label cases with all three headings: {shown}')
 
 
+# ── T25 (Desktop 1, item 1; Tapered draws no pill): Comet negatives use U+2212 on every surface; the dumbbell keeps the hyphen ──
+MINUS_ROWS = [{'category': 'Delta', 'now': -40, 'then': -60}, {'category': 'Swing', 'now': 30, 'then': -30},
+              {'category': 'Drop', 'now': -1250, 'then': 400}]
+MINUS_OBJECTS = {'comparisonSettings': {'varianceFormat': 'both', 'displayUnits': 'none'},
+                 'axisSettings': {'showAxisGridlines': True, 'axisMode': 'shared'}}
+MINUS_JS = """() => {
+    const T = sel => Array.from(document.querySelectorAll(sel)).map(e => e.textContent);
+    const g = document.querySelectorAll('.metric-row');
+    const tips = [];
+    g.forEach(r => { r.dispatchEvent(new MouseEvent('mousemove', {bubbles: true, clientX: 5, clientY: 5}));
+        const t = NVT.instances.host.receipts.tooltipShows; tips.push(t[t.length - 1].items.map(i => i[1]).join(' | ')); });
+    return {pill: T('.nvt-pill-text'), change: T('.nvt-change-text, .nvt-change'), values: T('.nvt-then-value, .nvt-now-value'),
+            ticks: T('.axis-tick-label'), aria: Array.from(g).map(r => r.getAttribute('aria-label') || ''), tips,
+            all: T('svg text')};
+}"""
+HYPHEN_NUM = re.compile(r'-\s?[$\d.]')
+
+
+def t25(browser):
+    surfaces = {'tapered': ['values', 'ticks', 'aria', 'tips'], 'arrow': ['pill', 'values', 'ticks', 'aria', 'tips'],
+                'trail': ['change', 'values', 'ticks', 'aria', 'tips']}
+    checked = 0
+    currency = render.deep_merge(MINUS_OBJECTS, {'comparisonSettings': {'valueFormat': 'currency'}})
+    for style, names in surfaces.items():
+        for fmt_name, objects in (('number', MINUS_OBJECTS), ('currency', currency)):
+            ctx, page, _ = mount(browser, MINUS_ROWS, style, 'light', 'wide', objects=objects)
+            try:
+                info = page.evaluate(MINUS_JS)
+                for name in names + ['all']:
+                    joined = ' '.join(info[name])
+                    check(not HYPHEN_NUM.search(joined), f'{style} {fmt_name} {name}: hyphen-minus on a number {joined[:160]!r}')
+                    if name != 'all':
+                        check('\u2212' in joined, f'{style} {fmt_name} {name}: no U+2212 on a negative (test would be vacuous) {joined[:160]!r}')
+                        checked += 1
+            finally:
+                ctx.close()
+    # the legacy dumbbell is untouched: same rows still print ASCII hyphen-minus and never U+2212
+    ctx, page, _ = mount(browser, MINUS_ROWS, 'dumbbell', 'light', 'wide', objects=MINUS_OBJECTS)
+    try:
+        info = page.evaluate(MINUS_JS)
+        joined = ' '.join(info['all'] + info['aria'] + info['tips'])
+        check(HYPHEN_NUM.search(joined) and '\u2212' not in joined, f'dumbbell: legacy minus changed {joined[:160]!r}')
+    finally:
+        ctx.close()
+    print(f'   comet negative surfaces carrying U+2212 and no hyphen-minus: {checked}')
+
+
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
          ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12),
@@ -893,7 +940,8 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T20', 'HC trail Then tick vs grid ticks', t20), ('T21', 'trail change ink against the card surface', t21),
          ('T22', 'Fix C change text keeps its unit or an ellipsis', t22),
          ('T23', 'Percentage Change tooltip label, Tapered default', t23),
-         ('T24', 'Fix F arrow headings never overlap', t24)]
+         ('T24', 'Fix F arrow headings never overlap', t24),
+         ('T25', 'Comet negatives use U+2212, dumbbell keeps the hyphen', t25)]
 
 
 def main():

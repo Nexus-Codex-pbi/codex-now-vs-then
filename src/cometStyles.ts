@@ -154,6 +154,16 @@ export interface CometContext {
     selection: ISelectionManager;
 }
 
+/** U+2212 MINUS SIGN. The Comet styles write negatives with it (Desktop fix round 1, 2d): the ASCII
+ *  hyphen is visibly narrower than "+". The legacy dumbbell keeps its certified hyphen. */
+export const MINUS = "\u2212";
+
+/** A formatted number's leading sign hyphen becomes U+2212 ("-5.2%" -> "−5.2%", "-$12" -> "−$12").
+ *  Only a leading hyphen is a sign in this visual's formats, so nothing else is touched. */
+export function cometMinus(text: string): string {
+    return text.charAt(0) === "-" ? MINUS + text.slice(1) : text;
+}
+
 const MARGIN = { left: 16, right: 16, top: 12 };
 const CAPTION_FAMILY = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif";
 const MIN_CHART = 96;
@@ -265,7 +275,7 @@ function bindRowInteractions(ctx: CometContext, row: CometRow, y: number, rowH: 
             { displayName: ctx.thenLabel, value: fmt(rowRef.thenValue) },
             { displayName: "Percentage Change", value: rowRef.changePct === null
                 ? "—"
-                : (rowRef.change >= 0 ? "+" : "") + rowRef.changePct.toFixed(1) + "%" }
+                : cometMinus((rowRef.change >= 0 ? "+" : "") + rowRef.changePct.toFixed(1) + "%") }
         ];
         tooltipSvc.show({
             coordinates: [event.clientX, event.clientY],

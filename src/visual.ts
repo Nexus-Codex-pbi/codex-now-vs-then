@@ -24,7 +24,7 @@ import DataView = powerbi.DataView;
 import { VisualFormattingSettingsModel, alignSelfFor, textAlignFor, CONTENT_PADDING_MAX } from "./settings";
 import { formatValue, clamp } from "./utils";
 import {
-    resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight, CATEGORY_CAP,
+    resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight, CATEGORY_CAP, cometMinus,
     CometContext, CometRow, RowColors, TextStyle,
 } from "./cometStyles";
 
@@ -1172,8 +1172,14 @@ export class Visual implements IVisual {
             extraHeight,
             colors,
             scaleFor,
-            fmt: (value, row) => this.formatRowValue(value, row as MetricRow),
-            variance: (row) => this.formatVariance(row as MetricRow),
+            // Comet negatives use U+2212 (pill, trail line, values, ticks, tooltip, aria); the
+            // dumbbell keeps formatRowValue / formatVariance untouched.
+            fmt: (value, row) => cometMinus(this.formatRowValue(value, row as MetricRow)),
+            variance: (row) => {
+                const v = this.formatVariance(row as MetricRow);
+                const parts = v.parts.map(cometMinus);
+                return { ...v, parts, varText: parts.join(" ") };
+            },
             measure: (t, size, family, weight) => this.measureTextWidth(t, size, family, weight),
             fitLabel: (node, w) => this.fitCategoryLabel(node, w),
             glow: (hex) => glowMix > 0
