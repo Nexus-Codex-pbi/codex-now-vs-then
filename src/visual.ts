@@ -80,20 +80,19 @@ function scalePadding(p: ContentPadding, step: number): ContentPadding {
 
 /** What the content looks like after a render: drawn or the Not-enough-space fallback, and for
  *  Comet how many layout degradations (dropped columns / fitted text) the renderer took. */
-interface ContentState { rendered: boolean; level: number; fallbackText: boolean }
+interface ContentState { rendered: boolean; level: number; fallbackText: boolean; scrolls: boolean }
 
-/** The "+N more" line under rows shed to fit the height (Desktop round 1). */
-const FIT_NOTICE_H = 18;
-/** Fit states for the starvation rule (added to a renderer's layout level, kept below the 1e6
- *  fallback). Padding yields when it would move the content to a worse STATE (every row shown ->
- *  rows shed -> scaled below the minimum); it does not yield to save one more row of a list that is
- *  shed at any padding, so a long list still shows the padding the user set. */
-const FIT_SHED = 1000;
+/** Fit state for the starvation rule (added to a renderer's layout level, kept below the 1e6
+ *  fallback): drawn below the minimum and scaled down is worse than drawn at its own size, so padding
+ *  yields before it forces the scale. Rows that scroll are not a worse state in themselves (Desktop
+ *  round 2: rows scroll as in the certified visual), so a list that scrolls with no padding keeps the
+ *  padding the user set; but a scrollbar that only the padding causes (every row fits at padding 0) is
+ *  the tie-break below every other degradation, so padding yields until it goes. */
 const FIT_SCALED = 100000;
 
 /** Lower is better. A drawn chart beats the fallback; fewer degradations beat more. */
 function padScore(state: ContentState): number {
-    return state.rendered ? state.level : 1e6 + (state.fallbackText ? 0 : 1);
+    return state.rendered ? state.level * 2 + (state.scrolls ? 1 : 0) : 1e6 + (state.fallbackText ? 0 : 1);
 }
 
 interface MetricRow {
@@ -231,6 +230,10 @@ export class Visual implements IVisual {
     private contentPadding: ContentPadding = ZERO_PADDING;
     /** Below the minimum drawing size the renderers lay out at a virtual height (Desktop round 1). */
     private freeHeightOverride: number | null = null;
+    /** Desktop round 2: the x axis caption, then the tick-label row, are left out when they alone would
+     *  make content that otherwise fits scroll (yieldChrome). */
+    private captionShed = false;
+    private ticksShed = false;
 
     private readonly contextMenuHandler = (event: MouseEvent): void => {
         const element = event.target instanceof Element ? event.target.closest(".metric-row") : null;
@@ -274,10 +277,7 @@ export class Visual implements IVisual {
             // (Neil, 2026-07-30). The width is also reduced below; this is the
             // backstop.
             .style("overflow-x", "hidden")
-            // Desktop round 1 (owner: the visual never shows a scrollbar): rows, title and notices
-            // are fitted to the height in update(), so vertical overflow is never legitimate
-            // either. `hidden` is the backstop; the real-scrollbar gate measures the scroll range.
-            .style("overflow-y", "hidden")
+            .style("overflow-y", "auto")
             .style("position", "relative");
 
         // Context menu. Listener on target AND on the inner scrollContainer —
@@ -559,7 +559,7 @@ export class Visual implements IVisual {
                 if (isDumbbell) {
                     this.svg.attr("height", this.computeContentHeight(list));
                     this.svg.attr("width", drawWidth);
-                    return { drawn: this.renderDumbbell(list, drawWidth, shouldAnimate, showAxisTitles, xAxisTitleText, yAxisTitleText, theme, hc), level: 0 };
+                    return { drawn: this.renderDumbbell(list, drawWidth, shouldAnimate, showAxisTitles, this.captionShed ? "" : xAxisTitleText, yAxisTitleText, theme, hc), level: 0 };
                 }
                 // Comet: the same rows, scales, formatters and interactions, drawn by cometStyles.ts.
                 const ctx = this.buildCometContext(list, drawWidth, shouldAnimate, theme, hc);
@@ -568,77 +568,88 @@ export class Visual implements IVisual {
                 const drawn = renderComet(cometStyle, ctx, this.contentFreeHeight());
                 return { drawn, level: ctx.layoutLevel ?? 0 };
             };
-            const heightOf = (list: MetricRow[], drawWidth: number): number => isDumbbell
+            // Content height of the whole list. It does not depend on the width (rows, fonts and the
+            // axis extras only), so it is known before the scrollbar question is settled.
+            const heightOf = (list: MetricRow[]): number => isDumbbell
                 ? this.computeContentHeight(list)
-                : computeCometContentHeight(cometStyle, list.length, this.buildCometContext(list, drawWidth, false, theme, hc));
+                : computeCometContentHeight(cometStyle, list.length, this.buildCometContext(list, 0, false, theme, hc));
             let renders = 0;
             const renderAt = (requestedP: ContentPadding): ContentState => {
                 if (renders++ > 0) this.resetSvg();
                 const p = fitPadding(requestedP);
                 this.applyContentPadding(sc, p);
                 this.fitChrome(p);
-                const drawWidth = Math.max(0, sc.clientWidth - p.left - p.right);
+                this.captionShed = false;
+                this.ticksShed = false;
+                // Desktop round 2 (owner, 2026-11-19: "the scrollbars should be there if the window isn't
+                // wide enough to show the details"): every row is drawn and the rows scroll, exactly as in
+                // the certified visual. Chrome (title, notices, the x axis caption) is never the reason for
+                // a scrollbar: when the rows alone would fit but the chrome pushes the content past the
+                // box, the chrome yields one step at a time until it fits.
+                const inner = Math.max(0, sc.clientHeight - p.top - p.bottom);
+                let contentH = heightOf(rows);
+                const yielded = this.yieldChrome(inner, contentH, (level: number) => {
+                    this.captionShed = level >= 1;
+                    this.ticksShed = level >= 2;
+                    contentH = heightOf(rows);
+                    return contentH;
+                });
                 const free = Math.max(0, this.contentFreeHeight());
-                // A list whose content height already exceeds the room is never drawn in full first.
-                const overflows = heightOf(rows, drawWidth) > free + 0.5;
-                let result = overflows ? { drawn: true, level: 0 } : draw(rows, drawWidth);
+                // Below the minimum (not even the first row fits the room): draw at the size one row
+                // needs and scale down uniformly with a viewBox; the other rows follow and scroll.
+                const h1 = heightOf(rows.slice(0, 1));
+                const scale = free < h1 - 0.5 && h1 > 0 ? free / h1 : 1;
+                // The scrollbar (if any) takes its width before the width is read: the svg gets its final
+                // height first, so a horizontal scroll range never opens (same order as the certified build).
+                this.svg.attr("height", contentH * scale);
+                const drawWidth = Math.max(0, sc.clientWidth - p.left - p.right);
+                let result: { drawn: boolean; level: number };
                 let fitLevel = 0;
-                // Desktop round 1 (owner: never a scrollbar, nothing half drawn): rows that do not fit
-                // the height are shed from the tail and named in a "+N more" line; when not even one
-                // row fits, one row is drawn at its own height and scaled down uniformly (viewBox).
-                if (overflows || (result.drawn && (Number(this.svg.attr("height")) || 0) > free + 0.5)) {
-                    const h1 = heightOf(rows.slice(0, 1), drawWidth);
-                    const rowH = rows.length > 1 ? heightOf(rows.slice(0, 2), drawWidth) - h1 : h1;
-                    const room = (k: number): number => heightOf(rows.slice(0, k), drawWidth) + (k < rows.length ? FIT_NOTICE_H : 0);
-                    let k = rowH > 0 ? Math.floor((free - FIT_NOTICE_H - (h1 - rowH)) / rowH) : 0;
-                    k = Math.max(0, Math.min(rows.length - 1, k));
-                    while (k > 0 && room(k) > free) k--;
-                    if (k >= 1) {
-                        this.resetSvg();
-                        result = draw(rows.slice(0, k), drawWidth);
-                        if (result.drawn) {
-                            const h = Number(this.svg.attr("height")) || 0;
-                            this.svg.attr("height", h + FIT_NOTICE_H);
-                            this.appendFitNotice(rows.slice(k), h + 12, drawWidth);
-                        }
-                        fitLevel = FIT_SHED;
-                    } else {
-                        const keep = rows.slice(0, 1);
-                        const virtualH = h1 + (rows.length > 1 ? FIT_NOTICE_H : 0);
-                        const scale = free / virtualH;
-                        this.resetSvg();
-                        if (scale > 0) {
-                            const virtualW = drawWidth / scale;
-                            this.freeHeightOverride = virtualH;
-                            try {
-                                result = draw(keep, virtualW);
-                            } finally {
-                                this.freeHeightOverride = null;
-                            }
-                            if (!result.drawn) {
-                                // Too narrow even at the virtual size: the native Not-enough-space
-                                // screen, judged at the real width.
-                                this.resetSvg();
-                                result = draw(keep, drawWidth);
-                            } else {
-                                if (rows.length > 1) this.appendFitNotice(rows.slice(1), h1 + 12, virtualW);
-                                this.svg.attr("viewBox", `0 0 ${virtualW} ${virtualH}`)
-                                    .attr("preserveAspectRatio", "xMinYMin meet")
-                                    .attr("width", drawWidth).attr("height", free);
-                            }
-                        } else {
-                            result = { drawn: false, level: 0 };
-                        }
-                        fitLevel = FIT_SCALED;
+                if (scale === 1) {
+                    result = draw(rows, drawWidth);
+                } else if (scale > 0) {
+                    const virtualW = drawWidth / scale;
+                    this.freeHeightOverride = h1;
+                    try {
+                        result = draw(rows, virtualW);
+                    } finally {
+                        this.freeHeightOverride = null;
                     }
+                    if (!result.drawn) {
+                        // Too narrow even at the virtual size: the native Not-enough-space screen,
+                        // judged at the real width.
+                        this.resetSvg();
+                        result = draw(rows, drawWidth);
+                    } else {
+                        this.svg.attr("viewBox", `0 0 ${virtualW} ${contentH}`)
+                            .attr("preserveAspectRatio", "xMinYMin meet")
+                            .attr("width", drawWidth).attr("height", contentH * scale);
+                    }
+                    fitLevel = FIT_SCALED;
+                } else {
+                    result = { drawn: false, level: 0 };
+                }
+                const fitted = [this.titleEl, ...this.notices()].some(el => el.hasAttribute("data-nvt-fit"));
+                if (!result.drawn && (yielded || fitted)) {
+                    // The chart does not draw at all (too narrow), so nothing is gained by yielding or fitting
+                    // the chrome: the Not-enough-space screen keeps the chrome as the certified visual draws
+                    // it when that fits the box whole, and otherwise as fitChrome alone leaves it.
+                    this.resetSvg();
+                    this.restoreChrome(p, inner);
+                    this.captionShed = false;
+                    this.ticksShed = false;
+                    contentH = heightOf(rows);
+                    this.svg.attr("height", contentH);
+                    result = draw(rows, Math.max(0, sc.clientWidth - p.left - p.right));
                 }
                 this.appendShedTitle();
-                return { rendered: result.drawn, level: result.level + fitLevel, fallbackText: !this.svg.select("text").empty() };
+                return { rendered: result.drawn, level: result.level + fitLevel, fallbackText: !this.svg.select("text").empty(),
+                    scrolls: sc.scrollHeight > sc.clientHeight };
             };
             // Starvation rule: padding yields before the content does. When the requested padding
-            // leaves the content in a worse state (a dropped column, fitted text, shed rows, the
-            // Not-enough-space fallback) than it has with no padding, all four sides shrink by the same
-            // factor, in eighths toward 0, to the largest padding that keeps the no-padding state.
+            // leaves the content in a worse state (a dropped column, fitted text, scaled below the
+            // minimum, the Not-enough-space fallback) than it has with no padding, all four sides shrink
+            // by the same factor, in eighths toward 0, to the largest padding that keeps that state.
             const requested = requestedPadding;
             let state = renderAt(requested);
             if (padScore(state) > 0 && !paddingIsZero(requested)) {
@@ -703,45 +714,87 @@ export class Visual implements IVisual {
         const sc = this.scrollContainer.node() as HTMLElement;
         const box = Math.max(0, sc.clientHeight - p.top - p.bottom);
         const fit = (el: HTMLElement, line: number, shed: number): void => {
-            for (const prop of ["white-space", "overflow", "text-overflow", "position", "top", "left", "width", "height", "clip-path", "pointer-events"]) el.style.removeProperty(prop);
-            el.removeAttribute("title");
-            el.removeAttribute("data-nvt-fit");
-            el.removeAttribute("data-nvt-shed");
+            this.clearChromeFit(el);
             if (el.style.display === "none" || el.offsetHeight <= box * line) return;
-            el.style.whiteSpace = "nowrap";
-            el.style.overflow = "hidden";
-            el.style.textOverflow = "ellipsis";
-            el.setAttribute("title", el.textContent || "");
-            el.setAttribute("data-nvt-fit", "line");
+            this.chromeToLine(el);
             if (el.offsetHeight <= box * shed) return;
-            el.style.position = "absolute";
-            el.style.top = "0";
-            el.style.left = "0";
-            el.style.width = "1px";
-            el.style.height = "1px";
-            el.style.clipPath = "inset(50%)";
-            el.style.pointerEvents = "none";
-            el.setAttribute("data-nvt-shed", "true");
+            this.chromeToShed(el);
         };
         fit(this.titleEl, 0.4, 0.5);
-        sc.querySelectorAll<HTMLElement>(".nvt-range-notice, .nvt-data-notice").forEach(n => fit(n, 0.25, 0.35));
+        this.notices().forEach(n => fit(n, 0.25, 0.35));
     }
 
-    /** Desktop round 1: the rows that did not fit are named, never silently dropped. A "+N more" line
-     *  under the drawn rows; its tooltip and accessible name list the categories left out. */
-    private appendFitNotice(shed: MetricRow[], y: number, width: number): void {
-        const names = shed.slice(0, 50).map(r => r.category).join(", ") + (shed.length > 50 ? ", …" : "");
-        const full = this.localizationManager.getDisplayName("Visual_FitMoreTitle").replace("{0}", names);
-        const t = this.svg.append("text")
-            .classed("nvt-fit-notice", true)
-            .attr("x", 16).attr("y", y)
-            .attr("font-size", "11px")
-            .attr("font-family", "Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
-            .attr("fill", this.isHighContrast ? this.highContrastForeground : this.secondaryInk())
-            .attr("aria-label", full)
-            .text(this.localizationManager.getDisplayName("Visual_FitMore").replace("{0}", String(shed.length)));
-        t.append("title").text(full);
-        this.fitCategoryLabel(t.node() as SVGTextElement, Math.max(0, width - 24));
+    /** The chrome as the certified visual draws it when that fits the box whole; otherwise fitChrome's. */
+    private restoreChrome(p: ContentPadding, box: number): void {
+        const chrome = [this.titleEl, ...this.notices()];
+        chrome.forEach(el => this.clearChromeFit(el));
+        const total = chrome.reduce((sum, el) => sum + (el.style.display === "none" ? 0 : el.offsetHeight), 0);
+        if (total > box + 0.5) this.fitChrome(p);
+    }
+
+    private clearChromeFit(el: HTMLElement): void {
+        for (const prop of ["white-space", "overflow", "text-overflow", "position", "top", "left", "width", "height", "clip-path", "pointer-events"]) el.style.removeProperty(prop);
+        el.removeAttribute("title");
+        el.removeAttribute("data-nvt-fit");
+        el.removeAttribute("data-nvt-shed");
+    }
+
+    private notices(): HTMLElement[] {
+        return Array.from((this.scrollContainer.node() as HTMLElement).querySelectorAll<HTMLElement>(".nvt-range-notice, .nvt-data-notice"));
+    }
+
+    /** One ellipsized line; the full text is the tooltip. */
+    private chromeToLine(el: HTMLElement): void {
+        el.style.whiteSpace = "nowrap";
+        el.style.overflow = "hidden";
+        el.style.textOverflow = "ellipsis";
+        el.setAttribute("title", el.textContent || "");
+        el.setAttribute("data-nvt-fit", "line");
+    }
+
+    /** Shed visually (out of flow, clipped to nothing); it stays the accessible name. */
+    private chromeToShed(el: HTMLElement): void {
+        if (el.getAttribute("data-nvt-fit") !== "line") this.chromeToLine(el);
+        el.style.position = "absolute";
+        el.style.top = "0";
+        el.style.left = "0";
+        el.style.width = "1px";
+        el.style.height = "1px";
+        el.style.clipPath = "inset(50%)";
+        el.style.pointerEvents = "none";
+        el.setAttribute("data-nvt-shed", "true");
+    }
+
+    /** Desktop round 2: chrome is never the reason for a scrollbar. When the content plus the in-flow
+     *  title and notices is taller than the box but the rows alone would fit, the chrome yields in order
+     *  until it fits: the x axis caption goes, then the tick-label row (the gridlines stay), the notices
+     *  drop to one line, the notices are shed, the title drops to one line, the title is shed. When the
+     *  rows alone do not fit, they scroll and the chrome is left exactly as it was (the certified layout).
+     *  `setShed(level)` re-measures the content height: 0 everything, 1 without the caption, 2 without
+     *  the caption and the tick labels. */
+    private yieldChrome(inner: number, contentH: number, setShed: (level: number) => number): boolean {
+        const flow = (el: HTMLElement): number => el.style.display === "none" || el.getAttribute("data-nvt-shed") === "true" ? 0 : el.offsetHeight;
+        let h = contentH;
+        const fits = (): boolean => flow(this.titleEl) + this.notices().reduce((sum, n) => sum + flow(n), 0) + h <= inner + 0.5;
+        if (fits()) return false;
+        if (setShed(2) > inner + 0.5) {
+            setShed(0);
+            return false;
+        }
+        h = setShed(1);
+        if (fits()) return true;
+        h = setShed(2);
+        const steps: Array<() => void> = [
+            () => this.notices().forEach(n => { if (flow(n) > 0 && n.getAttribute("data-nvt-fit") !== "line") this.chromeToLine(n); }),
+            () => this.notices().forEach(n => { if (flow(n) > 0) this.chromeToShed(n); }),
+            () => { if (flow(this.titleEl) > 0 && this.titleEl.getAttribute("data-nvt-fit") !== "line") this.chromeToLine(this.titleEl); },
+            () => { if (flow(this.titleEl) > 0) this.chromeToShed(this.titleEl); },
+        ];
+        for (const step of steps) {
+            if (fits()) return true;
+            step();
+        }
+        return true;
     }
 
     /** The shed title stays reachable by tooltip over the chart. */
@@ -1277,9 +1330,9 @@ export class Visual implements IVisual {
 
         // Extra content height: the same rules computeContentHeight applies.
         let extraHeight = 0;
-        if (axisCard?.showAxisTitles?.value && axisCard?.xAxisTitle?.value) extraHeight += catFontSize + 8;
+        if (axisCard?.showAxisTitles?.value && axisCard?.xAxisTitle?.value && !this.captionShed) extraHeight += catFontSize + 8;
         const showGridlines = !!axisCard.showAxisGridlines.value;
-        if (showGridlines && axisMode === "shared") extraHeight += 18;
+        if (showGridlines && axisMode === "shared" && !this.ticksShed) extraHeight += 18;
 
         const glowMix = hc.active ? 0 : codex?.neon ? codex.glow : (this.accentTheme === "dark" ? 55 : 0);
 
@@ -1314,10 +1367,11 @@ export class Visual implements IVisual {
             showTargetRange: !!axisCard.showTargetRange.value,
             sharedAxis: axisMode === "shared",
             showGridlines,
+            showTickLabels: !this.ticksShed,
             gridColor: this.isHighContrast ? this.highContrastForeground : this.pageChrome(surfaceTokens(theme).border, 0.7),
             tickColor: this.isHighContrast ? this.highContrastForeground : this.secondaryInk(),
             showAxisTitles: !!axisCard.showAxisTitles.value,
-            xAxisTitle: axisCard.xAxisTitle.value || "",
+            xAxisTitle: this.captionShed ? "" : axisCard.xAxisTitle.value || "",
             yAxisTitle: axisCard.yAxisTitle.value || "",
             axisTitleColor: this.isHighContrast ? this.highContrastForeground : valColor,
             axisTitleSize: catFontSize,
@@ -1364,14 +1418,14 @@ export class Visual implements IVisual {
 
         // Axis titles add extra height
         const axisSettings = this.formattingSettings.axisCard;
-        if (axisSettings?.showAxisTitles?.value && axisSettings?.xAxisTitle?.value) {
+        if (axisSettings?.showAxisTitles?.value && axisSettings?.xAxisTitle?.value && !this.captionShed) {
             contentH += catFontSize + 8;
         }
 
         // v2 numeric axis tick-label row (Shared axis mode only) — mirrors
         // pbiProgressBarCard's own "axis caption" extra-height convention.
         const axisModeForHeight = (axisSettings?.axisMode?.value?.value as string) || "shared";
-        if (axisSettings?.showAxisGridlines?.value && axisModeForHeight === "shared") {
+        if (axisSettings?.showAxisGridlines?.value && axisModeForHeight === "shared" && !this.ticksShed) {
             contentH += 18;
         }
 
@@ -2347,7 +2401,7 @@ export class Visual implements IVisual {
         // Numeric axis tick labels — one row below the last category row,
         // above any axis-title caption (Shared axis mode only, see the
         // gridlines block above).
-        if (showGridlines) {
+        if (showGridlines && !this.ticksShed) {
             const tickColor = this.isHighContrast ? this.highContrastForeground : this.secondaryInk();
             const tickY = margin.top + gridRowsHeight + 12;
             gridTickValues.forEach((v) => {

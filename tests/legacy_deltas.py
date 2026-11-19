@@ -6,11 +6,9 @@ name -> (reason, [(regex, replacement)])"""
 import re
 
 DELTAS = {
-    'scroll-overflow-y-hidden': (
-        'Desktop round 1 item 2: the scroll container is overflow-y hidden (was auto) so the visual can '
-        'never paint a scrollbar; rows, title and notices are fitted to the height instead. Only the '
-        'root container style changes; no legacy case overflowed, so every PNG is unchanged.',
-        [(r'(<div class="now-vs-then-scroll" style="[^"]*?)overflow: hidden;', r'\1overflow: hidden auto;')]),
+    # Desktop round 2: none. Round 1's 'scroll-overflow-y-hidden' is retired: the scroll container is
+    # `overflow: hidden auto` again (rows scroll, as in the certified visual), so its rewrite has nothing
+    # left to rewrite and legacy output must be identical to main and to the shipped 1.1.0.30 as it is.
 }
 
 

@@ -133,6 +133,8 @@ export interface CometContext {
     showTargetRange: boolean;
     sharedAxis: boolean;
     showGridlines: boolean;
+    /** False when the tick-label row was left out so content that fits does not scroll (Desktop round 2). */
+    showTickLabels: boolean;
     gridColor: string;
     tickColor: string;
     showAxisTitles: boolean;
@@ -434,7 +436,7 @@ function drawAxis(ctx: CometContext, chartLeft: number, chartWidth: number, rows
     }
     // Tick labels and titles are appended last, so marks paint above the lines.
     return (totalHeight: number): void => {
-        ticks.forEach(v => {
+        if (ctx.showTickLabels) ticks.forEach(v => {
             text(ctx.svg, ctx, ctx.fmt(v, ctx.rows[0]), chartLeft + shared(v), rowsTop + rowsHeight + 12,
                 { size: 10.5, weight: "600", family: CAPTION_FAMILY, color: ctx.tickColor }, "middle", true, "axis-tick-label");
         });

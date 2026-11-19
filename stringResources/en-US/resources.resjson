@@ -2,8 +2,6 @@
     "Visual_Short_Description": "Animated dumbbell comparison visual showing Now vs Then metric tracking with variance badges",
     "Visual_EmptyState": "Add Category, Now Value, and Then Value fields",
     "Visual_UnsupportedRange_All": "All values are outside the supported numeric range.",
-    "Visual_FitMore": "+{0} more",
-    "Visual_FitMoreTitle": "Not shown (no room): {0}",
     "Visual_IncompleteData": "Showing the rows received; the data may be incomplete.",
     "Visual_UnsupportedRange_Row": "{0} category is outside the supported numeric range and is not drawn.",
     "Visual_UnsupportedRange_Rows": "{0} categories are outside the supported numeric range and are not drawn.",
