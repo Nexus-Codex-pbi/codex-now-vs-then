@@ -1125,27 +1125,43 @@ def t27(browser):
 
 
 # ── T28 (rule 7): Comet Many Rows: 4000 rows per Comet style, all drawn, inside the T26 budget ──
+# Fix round 3: one mount on a busy host measured 6033 ms against the 6000 ms budget (the reviewer measured
+# 5.69 s), so the budget is held by the MEDIAN of three fresh mounts per style. Each single mount must also
+# stay under an absolute ceiling, checked first, so a quadratic regression fails on its first mount without
+# two more (the restored per-node fit took 157 s for 4000 trail rows).
+MANY_ROWS_RUNS = 3
+MANY_ROWS_CEILING_MS = 3 * MANY_ROWS_BUDGET_MS
+
+
 def t28(browser):
     width, _ = render.VIEWPORTS['wide']
     timings = {}
     for mode in COMET:
         config = {'width': width, 'height': 4000 * 90, 'rows': MANY_ROWS, 'objects': MODES[mode], 'strings': STRINGS, 'pageBackground': '#ffffff'}
-        context = browser.new_context(viewport={'width': width, 'height': 560}, device_scale_factor=1, reduced_motion='reduce')
-        page = context.new_page()
-        try:
-            page.set_content(render.DOCTYPE + '<html><head></head><body style="margin:0"></body></html>')
-            page.add_script_tag(path=str(bundle))
-            page.add_script_tag(path=str(render.HERE / 'host.js'))
-            page.evaluate('c => { window.__cfg = c; }', config)
-            ms = page.evaluate('() => { const t = performance.now(); NVT.mountVisual(window.__cfg); return performance.now() - t; }')
-            drawn = page.evaluate("document.querySelectorAll('#host .metric-row').length")
-            check(drawn == 4000, f'{mode}: {drawn} of 4000 rows drawn (the timing would not be of the full list)')
-            check(failed_count(page) == 0, f'{mode}: renderingFailed')
-            timings[mode] = round(ms)
-            check(ms < MANY_ROWS_BUDGET_MS, f'{mode}: 4000 rows took {ms:.0f} ms, budget {MANY_ROWS_BUDGET_MS} ms')
-        finally:
-            context.close()
-    print(f'   4000 comet rows drawn in ms {timings} (budget {MANY_ROWS_BUDGET_MS} ms)')
+        runs = []
+        for _ in range(MANY_ROWS_RUNS):
+            context = browser.new_context(viewport={'width': width, 'height': 560}, device_scale_factor=1, reduced_motion='reduce')
+            page = context.new_page()
+            try:
+                page.set_content(render.DOCTYPE + '<html><head></head><body style="margin:0"></body></html>')
+                page.add_script_tag(path=str(bundle))
+                page.add_script_tag(path=str(render.HERE / 'host.js'))
+                page.evaluate('c => { window.__cfg = c; }', config)
+                ms = page.evaluate('() => { const t = performance.now(); NVT.mountVisual(window.__cfg); return performance.now() - t; }')
+                drawn = page.evaluate("document.querySelectorAll('#host .metric-row').length")
+                check(drawn == 4000, f'{mode}: {drawn} of 4000 rows drawn (the timing would not be of the full list)')
+                check(failed_count(page) == 0, f'{mode}: renderingFailed')
+            finally:
+                context.close()
+            runs.append(ms)
+            if ms >= MANY_ROWS_CEILING_MS:
+                break
+        check(max(runs) < MANY_ROWS_CEILING_MS, f'{mode}: one mount of 4000 rows took {max(runs):.0f} ms, ceiling {MANY_ROWS_CEILING_MS} ms')
+        median = sorted(runs)[len(runs) // 2]
+        timings[mode] = [round(ms) for ms in runs]
+        check(len(runs) == MANY_ROWS_RUNS and median < MANY_ROWS_BUDGET_MS,
+              f'{mode}: 4000 rows took a median {median:.0f} ms over {len(runs)} mounts {timings[mode]}, budget {MANY_ROWS_BUDGET_MS} ms')
+    print(f'   4000 comet rows drawn in ms {timings} (median of {MANY_ROWS_RUNS} under {MANY_ROWS_BUDGET_MS} ms, each under {MANY_ROWS_CEILING_MS} ms)')
 
 
 # ── T29 (Desktop round 2, rule 7): the batched category fit is the longest prefix that fits ──
