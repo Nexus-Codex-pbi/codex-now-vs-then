@@ -2450,6 +2450,56 @@ export class Visual implements IVisual {
             .attr("fill", fillColor)
             .attr("font-family", "Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
             .text(this.localizationManager.getDisplayName(messageKey));
+        this.fitEmptyMessage(width, height);
+    }
+
+    /** Desktop round 1 item 2: the setup / range message is one centred 14px line, which is wider than a
+     *  small visual. When it does not fit (only then: the DOM is unchanged otherwise) it wraps on words and
+     *  steps the font down to 9px; what still does not fit is cut with an ellipsis, and the full message
+     *  stays in a <title> tooltip and the accessible name. Nothing is drawn outside the box. */
+    private fitEmptyMessage(width: number, height: number): void {
+        const textSel = this.svg.select<SVGTextElement>("text");
+        const node = textSel.node();
+        if (!node || typeof node.getComputedTextLength !== "function") return;
+        const message = node.textContent || "";
+        if (node.getComputedTextLength() <= width && height >= 14 * 1.25) return;
+        const words = message.split(/\s+/).filter(w => w.length > 0);
+        const measure = (t: string): number => { node.textContent = t; return node.getComputedTextLength(); };
+        const ellipsize = (t: string): string => {
+            if (measure(t) <= width) return t;
+            let lo = 0, hi = t.length;
+            while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (measure(t.slice(0, mid) + "\u2026") <= width) lo = mid; else hi = mid - 1; }
+            return lo > 0 ? t.slice(0, lo) + "\u2026" : "";
+        };
+        let lines: string[] = [];
+        let size = 14;
+        for (size = 14; size >= 9; size--) {
+            textSel.attr("font-size", `${size}px`);
+            lines = [];
+            let cur = "";
+            for (const w of words) {
+                const next = cur ? `${cur} ${w}` : w;
+                if (!cur || measure(next) <= width) cur = next; else { lines.push(cur); cur = w; }
+            }
+            if (cur) lines.push(cur);
+            const fitsWide = lines.every(l => measure(l) <= width);
+            if (fitsWide && lines.length * size * 1.25 <= height) break;
+            if (size === 9) break;
+        }
+        const lineH = size * 1.25;
+        const maxLines = Math.max(0, Math.floor(height / lineH));
+        let shown = lines.slice(0, maxLines);
+        if (shown.length < lines.length && shown.length > 0) shown[shown.length - 1] = shown[shown.length - 1] + "\u2026";
+        shown = shown.map(ellipsize).filter(l => l.length > 0);
+        node.textContent = "";
+        textSel.attr("font-size", `${size}px`).attr("dominant-baseline", null).attr("y", null)
+            .attr("aria-label", message).attr("data-nvt-fit", "wrap");
+        const top = height / 2 - (shown.length * lineH) / 2;
+        shown.forEach((l, i) => {
+            textSel.append("tspan").attr("x", width / 2).attr("y", top + i * lineH + lineH / 2)
+                .attr("dominant-baseline", "central").text(l);
+        });
+        textSel.append("title").text(message);
     }
 
     public getFormattingModel(): powerbi.visuals.FormattingModel {

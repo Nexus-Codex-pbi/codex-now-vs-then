@@ -34,6 +34,7 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
+import legacy_deltas  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -253,7 +254,7 @@ def interact(rig):
 def c00(browser):
     base = Rig(browser, build_base())
     cur = Rig(browser, BUNDLE)
-    n, bad = 0, []
+    n, bad, rewritten, minus = 0, [], 0, 0
     neg = {k: 0 for k in NEGATIVE}
     try:
         for fx in ('normal', 'bands'):
@@ -263,22 +264,37 @@ def c00(browser):
                         objs = render.deep_merge(render.deep_merge(mobj, cobj), {'codexTheme': codex} if codex else {})
                         base.mount(objs, theme, rows=FIX[fx])
                         want = (base.dom(), base.png(), interact(base))
+                        head_png = None
                         for v, vobj in VARIANTS.items():
                             o = render.deep_merge(objs, vobj)
                             cur.mount(o, theme, rows=FIX[fx])
-                            got = (cur.dom(), cur.png(), interact(cur))
+                            # registered legacy deltas are rewritten on the head DOM only (tests/legacy_deltas.py)
+                            dom, k = legacy_deltas.apply(cur.dom())
+                            rewritten += 1 if k else 0
+                            png = cur.png()
+                            w = want
+                            if '\u2212' in dom and mark != 'dumbbell':
+                                # Desktop round 1 item 1 (comet only): negatives use U+2212; the base predates it.
+                                # DOM read back with '-'; PNG (glyphs differ) against the head's first variant.
+                                dom = dom.replace('\u2212', '-')
+                                head_png = head_png or png
+                                w = (want[0], head_png, want[2])
+                                minus += 1
+                            got = (dom, png, interact(cur))
+                            want_v = w
                             n += 1
-                            what = [k for k, a, b in zip(('dom', 'png', 'host'), want, got) if a != b]
+                            what = [k for k, a, b in zip(('dom', 'png', 'host'), want_v, got) if a != b]
                             if what:
                                 bad.append(f'{fx}/{mark}/{look}/{cs}/{v}: {"+".join(what)}')
                         for v, vobj in NEGATIVE.items():
                             cur.mount(render.deep_merge(objs, vobj), theme, rows=FIX[fx])
-                            if (cur.dom(), cur.png()) != want[:2]:
+                            if (legacy_deltas.apply(cur.dom())[0].replace('\u2212', '-'), cur.png()) != want[:2]:
                                 neg[v] += 1
     finally:
         base.close()
         cur.close()
-    print(f'  C00 {n - len(bad)}/{n} identical to {BASE_REF} (2 fixtures x 4 marks x 6 looks x 2 colour sets x 4 variants)')
+    print(f'  C00 {n - len(bad)}/{n} identical to {BASE_REF} (2 fixtures x 4 marks x 6 looks x 2 colour sets x 4 variants); '
+          f'registered deltas {list(legacy_deltas.DELTAS)} applied in {rewritten}/{n}; comet renders with U+2212 read back: {minus}')
     print(f'  C00 teeth (must be > 0): {neg} of {n // len(VARIANTS)} cases differ from {BASE_REF} with the properties switched')
     check(not bad, f'{len(bad)} differ: {bad[:6]}')
     check(all(neg.values()), f'a switched property changed nothing anywhere (the control cannot see it): {neg}')

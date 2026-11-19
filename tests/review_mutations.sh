@@ -48,6 +48,7 @@ mut i2-scrollbar-backstop-removed $V T27 '.style("overflow-y", "hidden")' '.styl
 mut i2-padding-does-not-yield-to-rows $V T27 'level: result.level + fitLevel' 'level: result.level'
 mut i2-padding-yields-per-shed-row $V T27 'fitLevel = FIT_SHED;' 'fitLevel = FIT_SHED + Math.min(rows.length - k, 999) * 100;'
 mut i2-padding-larger-than-box $V T27 'if (sx === 1 && sy === 1) return p;' 'return p;'
+mut i2-setup-message-not-fitted $V T27 'this.fitEmptyMessage(width, height);' 'void this.fitEmptyMessage;'
 mut i2-shed-chrome-left-in-place $V T27 'el.style.top = "0";' 'void 0;'
 mut i2-shed-title-no-tooltip $V T27 'this.appendShedTitle();' 'void 0;'
 mut_summary review

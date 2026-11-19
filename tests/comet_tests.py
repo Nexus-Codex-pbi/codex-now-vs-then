@@ -1047,9 +1047,32 @@ def t27(browser):
     check(l0 < len(SB_ROWS) and lp32 == 32 and l32 <= l0,
           f'400x240 long list: rows {l0}/{l32} applied padding {lp32} (shed at any padding: padding must be honoured)')
     counts = {'yield': (tight_h, r32, p32), 'honour': (l0, l32, lp32)}
+    # Setup screen (no fields): the one-line message is wider than a small visual. It must wrap / shrink
+    # inside the box, with the full message as tooltip and accessible name; at a roomy size it is unchanged.
+    SETUP_JS = """() => { const sc = document.querySelector('#host .now-vs-then-scroll'); const b = sc.getBoundingClientRect();
+        const t = sc.querySelector('svg.now-vs-then-svg text'); const r = t.getBoundingClientRect();
+        const tip = t.querySelector('title');
+        return {inside: r.left >= b.left - 0.5 && r.right <= b.right + 0.5 && r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5,
+                box: [r.left, r.top, r.right, r.bottom], lines: t.querySelectorAll('tspan').length,
+                tip: tip ? tip.textContent : null, aria: t.getAttribute('aria-label'), text: t.textContent}; }"""
+    message = STRINGS['Visual_EmptyState']
+    setup = {}
+    for (w, h) in ((120, 80), (200, 150), (90, 60), (1024, 560)):
+        ctx, page, _ = mount(browser, [], 'dumbbell', extra={'width': w, 'height': h})
+        try:
+            r = page.evaluate(SETUP_JS)
+        finally:
+            ctx.close()
+        setup[f'{w}x{h}'] = r['lines']
+        check(r['inside'], f'setup screen {w}x{h}: message drawn outside the box {r["box"]}')
+        if w == 1024:
+            check(r['lines'] == 0 and r['tip'] is None and r['text'] == message, f'setup screen 1024x560 changed: {r}')
+        else:
+            check(r['tip'] == message and r['aria'] == message and r['lines'] >= 1, f'setup screen {w}x{h}: fitted message not reachable {r}')
+    counts['setup lines'] = setup
     for k, v in seen.items():
         check(v > 0, f'no case exercised {k!r} (test would be vacuous): {seen}')
-    print(f'   fitted cases: {seen}; padding yield (h, rows, applied) {counts["yield"]}; long list honoured (rows@0, rows@32, applied) {counts["honour"]}')
+    print(f'   fitted cases: {seen}; padding yield (h, rows, applied) {counts["yield"]}; long list honoured (rows@0, rows@32, applied) {counts["honour"]}; setup screen lines {counts["setup lines"]}')
 
 
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),

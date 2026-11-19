@@ -192,7 +192,7 @@ def main():
         sys.exit(f'missing bundle {bundle}: run node tests/build.cjs first')
     total = bad = 0
     fails, records = [], []
-    reached = Counter()
+    reached, scaled = Counter(), Counter()
     with sync_playwright() as pw:
         controls_ok = controls(pw, bundle)
         b = launch(pw, False)
@@ -210,6 +210,8 @@ def main():
                             total += 1
                             if m['notEnough']:
                                 reached[view] += 1
+                            if m['scale'] == 'scaled':
+                                scaled[view] += 1
                             records.append({'mode': mode, 'view': view, 'size': f'{W}x{H}', 'pad': pad, 'title': title,
                                             'problems': m['problems'], 'titleState': m['titleState'], 'scale': m['scale'], 'notEnough': m['notEnough']})
                             if m['problems']:
@@ -229,8 +231,15 @@ def main():
     for f in fails[:15]:
         print('FAIL', f)
     print('FAILING SIZES', sorted({f.split()[2] for f in fails if 'x' in f.split()[2]}, key=lambda s: tuple(map(int, s.split('x')))))
-    coverage_ok = all(reached[v] > 0 for v in ('dumbbell', 'tapered', 'arrow', 'trail'))
-    print('NOT-ENOUGH-SPACE renders per view', dict(reached), 'coverage', 'PASS' if coverage_ok else 'FAIL')
+    # Below its minimum a chart draws at the minimum and scales down; Not enough space is what is left when
+    # even that cannot draw (the setup screen never shows it). Coverage: the gate must see the Not-enough
+    # screen (dumbbell and at least one comet style) and every chart view must reach one of the two
+    # below-minimum outcomes, so neither path goes unmeasured.
+    charts = ('dumbbell', 'tapered', 'arrow', 'trail')
+    coverage_ok = reached['dumbbell'] > 0 and any(reached[v] > 0 for v in charts[1:]) \
+        and all(reached[v] + scaled[v] > 0 for v in charts)
+    print('NOT-ENOUGH-SPACE renders per view', dict(reached), 'SCALED renders per view', dict(scaled),
+          'coverage', 'PASS' if coverage_ok else 'FAIL')
     print('TITLE STATES', dict(Counter(r['titleState'] for r in records)), 'SCALE', dict(Counter(r['scale'] for r in records)))
     print(f'SCROLLBARS {total - bad}/{total} renders produce no scroll range, no scrollbar and nothing half drawn, {bad} failing; '
           f'controls {"PASS" if controls_ok else "FAIL"}')
