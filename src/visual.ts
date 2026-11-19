@@ -1335,6 +1335,7 @@ export class Visual implements IVisual {
         if (showGridlines && axisMode === "shared" && !this.ticksShed) extraHeight += 18;
 
         const glowMix = hc.active ? 0 : codex?.neon ? codex.glow : (this.accentTheme === "dark" ? 55 : 0);
+        const measured = new Map<string, number>();
 
         return {
             svg: this.svg,
@@ -1386,8 +1387,27 @@ export class Visual implements IVisual {
                 const parts = v.parts.map(cometMinus);
                 return { ...v, parts, varText: parts.join(" ") };
             },
-            measure: (t, size, family, weight) => this.measureTextWidth(t, size, family, weight),
+            // Desktop round 2 (rule 7): widths are memoised per render and many-row callers measure in one
+            // batch (one layout) before any row is drawn, so render time stays linear in the row count.
+            // The numbers are the same getBBox reads on the same probe attributes as before.
+            measure: (t, size, family, weight) => {
+                const key = `${size}\u0000${family}\u0000${weight}\u0000${t}`;
+                let w = measured.get(key);
+                if (w === undefined) {
+                    w = this.measureTextWidth(t, size, family, weight);
+                    measured.set(key, w);
+                }
+                return w;
+            },
+            prefetch: (texts, size, family, weight) => {
+                const key = (t: string): string => `${size}\u0000${family}\u0000${weight}\u0000${t}`;
+                const missing = Array.from(new Set(texts)).filter(t => !measured.has(key(t)));
+                if (missing.length === 0) return;
+                const widths = this.measureTextWidths(missing, { size, family, weight, tabular: true });
+                missing.forEach((t, i) => measured.set(key(t), widths[i]));
+            },
             fitLabel: (node, w) => this.fitCategoryLabel(node, w),
+            fitTexts: (texts, widths, font) => this.fitTextsBatched(texts, widths, font),
             glow: (hex) => glowMix > 0
                 ? (codex?.neon ? neonFilter(hex, glowMix) : `drop-shadow(0 0 6px color-mix(in srgb, ${hex} ${glowMix}%, transparent))`)
                 : "none",
@@ -1490,6 +1510,39 @@ export class Visual implements IVisual {
             else hi = mid - 1;
         }
         node.textContent = chars.slice(0, lo).join("") + "…";
+    }
+
+    /** Comet (Desktop round 2, rule 7): fitCategoryLabel for many labels at once, each with its own width.
+     *  The same binary search, step for step (full text fits -> null; else the longest prefix whose
+     *  "prefix\u2026" measures <= width), run in lockstep over every label so each step is one layout
+     *  on probes in the still-empty svg instead of one layout per label inside the growing chart.
+     *  Probes carry the drawn label's font attributes, so every width read is the one the per-node fit
+     *  read. Returns the fitted text per label, or null when the full text fits. */
+    private fitTextsBatched(texts: string[], widths: number[], font: ProbeFont): (string | null)[] {
+        const out: (string | null)[] = texts.map(() => null);
+        const full = this.measureTextWidths(texts, font);
+        const jobs: { i: number; chars: string[]; lo: number; hi: number }[] = [];
+        texts.forEach((text, i) => {
+            if (full[i] <= widths[i]) return;
+            const chars = Array.from(text);
+            jobs.push({ i, chars, lo: 0, hi: chars.length });
+        });
+        let active = jobs.filter(job => job.lo < job.hi);
+        while (active.length > 0) {
+            const step = active.map(job => {
+                const mid = Math.ceil((job.lo + job.hi) / 2);
+                return { job, mid, probe: this.appendProbe(job.chars.slice(0, mid).join("") + "\u2026", font) };
+            });
+            const stepWidths = step.map(({ probe }) => probe.getBBox().width);
+            step.forEach(({ job, mid, probe }, k) => {
+                probe.remove();
+                if (stepWidths[k] <= widths[job.i]) job.lo = mid;
+                else job.hi = mid - 1;
+            });
+            active = active.filter(job => job.lo < job.hi);
+        }
+        jobs.forEach(job => { out[job.i] = job.chars.slice(0, job.lo).join("") + "\u2026"; });
+        return out;
     }
 
     // Policy 1180.2.4 (Many Rows): every getBBox() after a DOM change is a

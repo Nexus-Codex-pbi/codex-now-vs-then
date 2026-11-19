@@ -150,7 +150,12 @@ export interface CometContext {
     fmt: (value: number, row: CometRow) => string;
     variance: (row: CometRow) => { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean };
     measure: (text: string, size: number, family: string, weight: string) => number;
+    /** Measure many strings in one layout so later measure() calls for them are cache hits (rule 7). */
+    prefetch: (texts: string[], size: number, family: string, weight: string) => void;
     fitLabel: (node: SVGTextElement, width: number) => void;
+    /** fitLabel's answer for many labels at once, before any row is drawn: the fitted text per label,
+     *  or null when it fits whole (rule 7: one layout per search step instead of one per label). */
+    fitTexts: (texts: string[], widths: number[], font: { size: number; weight: string; family: string; style?: string; decoration?: string }) => (string | null)[];
     glow: (hex: string) => string;
     tooltip: ITooltipService;
     selection: ISelectionManager;
@@ -220,6 +225,19 @@ export function computeCometContentHeight(style: CometStyle, rowCount: number, c
 }
 
 // ── shared drawing helpers ──────────────────────────────────────────────────────
+
+/** The category labels fitted to their widths up front (what ctx.fitLabel did per drawn node). */
+function fitCategories(ctx: CometContext, widths: number[]): (string | null)[] {
+    return ctx.fitTexts(ctx.rows.map(row => row.category), widths, ctx.cat);
+}
+
+/** Write a precomputed fit onto a drawn label, as fitLabel would have: full text as aria-label. */
+function applyFit(label: Selection<SVGTextElement, unknown, null, undefined>, fitted: string | null): void {
+    if (fitted === null) return;
+    const node = label.node();
+    node.setAttribute("aria-label", node.textContent || "");
+    node.textContent = fitted;
+}
 
 function mark<T extends AnySel | Selection<SVGElement, CometRow, null, undefined>>(sel: T, extra?: string): T {
     sel.classed("nvt-comet", true);
@@ -391,6 +409,7 @@ function drawEqual(g: GSel, ctx: CometContext, idx: number, x: number, y: number
 
 /** Right-aligned "Then -> Now" columns share their x positions across rows (tabular numerals). */
 function widestValue(ctx: CometContext, pick: (row: CometRow) => string, style: TextStyle): number {
+    ctx.prefetch(ctx.rows.map(pick), style.size, style.family, style.weight);
     let widest = 0;
     for (let i = 0; i < ctx.rows.length; i++) {
         widest = Math.max(widest, ctx.measure(pick(ctx.rows[i]), style.size, style.family, style.weight));
@@ -505,6 +524,7 @@ export function renderTapered(ctx: CometContext, clientHeightFree: number): bool
     const nowRight = ctx.width - MARGIN.right;
     const arrowX = nowRight - nowW - 4 - arrowW / 2;
     const thenRight = nowRight - nowW - 4 - arrowW - 4;
+    const fittedCats = fitCategories(ctx, rows.map(() => catW - 8));
 
     rows.forEach((row, idx) => {
         const y = rowsTop + idx * rowH;
@@ -516,7 +536,7 @@ export function renderTapered(ctx: CometContext, clientHeightFree: number): bool
         const nowX = chartLeft + scale(row.nowValue);
 
         const label = text(g, ctx, row.category, MARGIN.left, cy, ctx.cat, "start", false, "nvt-cat");
-        ctx.fitLabel(label.node(), catW - 8);
+        applyFit(label, fittedCats[idx]);
 
         drawTrack(g, ctx, chartLeft, cy, chartWidth, ctx.trackHeight);
         drawBand(g, ctx, row, scale, chartLeft, chartWidth, cy, Math.max(r, ctx.trackHeight / 2 + 2));
@@ -578,6 +598,7 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
     const thenW = Math.max(Math.ceil(widestValue(ctx, row => ctx.fmt(row.thenValue, row), ctx.then)), headW(thenHead));
     const nowW = Math.max(Math.ceil(widestValue(ctx, row => ctx.fmt(row.nowValue, row), ctx.val)), headW(nowHead));
     const pillH = ctx.badge.size + 8;
+    if (ctx.showBadge) ctx.prefetch(rows.map(row => ctx.variance(row).varText), ctx.badge.size, ctx.badge.family, ctx.badge.weight);
     const pillWidths = ctx.showBadge ? rows.map(row => {
         const v = ctx.variance(row).varText;
         return Math.max(40, Math.ceil(ctx.measure(v, ctx.badge.size, ctx.badge.family, ctx.badge.weight)) + 18);
@@ -633,6 +654,7 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
         if (ctx.showLabels) header(nowHead, nowCx, nowW, "nvt-col-head");
         if (ctx.showBadge) header("CHANGE", pillX + pillW / 2, pillW, "nvt-col-head");
     }
+    const fittedCats = fitCategories(ctx, rows.map(() => catW - 8));
     const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge);
 
     rows.forEach((row, idx) => {
@@ -645,7 +667,7 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
         const nowX = chartLeft + scale(row.nowValue);
 
         const label = text(g, ctx, row.category, MARGIN.left, cy, ctx.cat, "start", false, "nvt-cat");
-        ctx.fitLabel(label.node(), catW - 8);
+        applyFit(label, fittedCats[idx]);
 
         drawTrack(g, ctx, chartLeft, cy, chartWidth, ctx.trackHeight);
         drawBand(g, ctx, row, scale, chartLeft, chartWidth, cy, Math.max(r, ctx.trackHeight / 2 + 2));
@@ -731,38 +753,32 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
     const edge = r + 3;
     const xRange: [number, number] = [edge, chartWidth - edge];
     const trackCy = nameH + 4 + trackBlockH / 2;
-    const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge,
-        ctx.hc.active
-            // High contrast: ticks span the track height only, so the heavier Then tick stands apart from them.
-            ? { rowH, count: rows.length, top: trackCy - ctx.trackHeight / 2, bottom: trackCy + ctx.trackHeight / 2 }
-            : { rowH, count: rows.length, top: trackCy - bandHalf - 3, bottom: trackCy + bandHalf + 3 });
 
-    rows.forEach((row, idx) => {
-        const y = rowsTop + idx * rowH;
-        const g = bindRowInteractions(ctx, row, y, rowH);
-        const col = ctx.colors(row);
-        const scale = ctx.scaleFor(row, xRange);
-        const thenX = chartLeft + scale(row.thenValue);
-        const nowX = chartLeft + scale(row.nowValue);
-        const nameY = nameH / 2;
-        const cy = nameH + 4 + trackBlockH / 2;
-
-        // Header line, right side: change text (badge font, direction ink) then the Then -> Now pair
-        // (Then and Now fonts). Fit order when the line is too long: the category name truncates
-        // first (down to nameMin), then the pair drops, then the change text itself is fitted (the
-        // second component of "Both" goes, then it is ellipsized). The aria-label and tooltip keep
-        // the full values.
-        const avail = ctx.width - MARGIN.left - MARGIN.right;
-        const nameMin = Math.min(ctx.width * 0.3, 90);
-        const nameGap = 12;
-        const changeParts = ctx.showBadge ? ctx.variance(row).parts : [];
+    // Header line, right side: change text (badge font, direction ink) then the Then -> Now pair
+    // (Then and Now fonts). Fit order when the line is too long: the category name truncates
+    // first (down to nameMin), then the pair drops, then the change text itself is fitted (the
+    // second component of "Both" goes, then it is ellipsized). The aria-label and tooltip keep
+    // the full values. Laid out for every row before any row is drawn (rule 7): the strings are
+    // measured in batches and no measurement waits on a layout of the growing chart.
+    const avail = ctx.width - MARGIN.left - MARGIN.right;
+    const nameMin = Math.min(ctx.width * 0.3, 90);
+    const nameGap = 12;
+    const sep = " → ";
+    const sepStyle: TextStyle = { ...ctx.val, weight: "400" };
+    const pairSize = Math.max(8, ctx.then.size);
+    const right = ctx.width - MARGIN.right;
+    const w = (t: string, st: TextStyle, size = st.size): number => ctx.measure(t, size, st.family, st.weight);
+    const texts = rows.map(row => ({
+        changeParts: ctx.showBadge ? ctx.variance(row).parts : [],
+        thenText: ctx.fmt(row.thenValue, row),
+        nowText: ctx.fmt(row.nowValue, row),
+    }));
+    ctx.prefetch(texts.map(t => t.thenText), pairSize, ctx.then.family, ctx.then.weight);
+    ctx.prefetch([sep], pairSize, sepStyle.family, sepStyle.weight);
+    ctx.prefetch(texts.map(t => t.nowText), ctx.val.size, ctx.val.family, ctx.val.weight);
+    if (ctx.showBadge) ctx.prefetch(texts.map(t => t.changeParts.join(" ")).filter(t => t), ctx.badge.size, ctx.badge.family, ctx.badge.weight);
+    const lines = texts.map(({ changeParts, thenText, nowText }) => {
         const fullChange = changeParts.join(" ");
-        const thenText = ctx.fmt(row.thenValue, row);
-        const nowText = ctx.fmt(row.nowValue, row);
-        const sep = " → ";
-        const sepStyle: TextStyle = { ...ctx.val, weight: "400" };
-        const pairSize = Math.max(8, ctx.then.size);
-        const w = (t: string, st: TextStyle, size = st.size): number => ctx.measure(t, size, st.family, st.weight);
         const pairW = w(thenText, ctx.then, pairSize) + w(sep, sepStyle, pairSize) + w(nowText, ctx.val);
         const changeW = fullChange ? w(fullChange, ctx.badge) : 0;
         let change = fullChange;
@@ -779,11 +795,30 @@ export function renderTrail(ctx: CometContext, clientHeightFree: number): boolea
             change = fitChange(changeParts, allowed, t => w(t, ctx.badge));
             rightW = change ? w(change, ctx.badge) : 0;
         }
-        const right = ctx.width - MARGIN.right;
         const nameW = Math.max(0, right - MARGIN.left - rightW - (rightW > 0 ? nameGap : 0));
+        return { thenText, nowText, change, showPair, nameW };
+    });
+    const fittedCats = fitCategories(ctx, lines.map(l => l.nameW));
+
+    const axisLabels = drawAxis(ctx, chartLeft, chartWidth, rowsTop, rows.length * rowH, edge,
+        ctx.hc.active
+            // High contrast: ticks span the track height only, so the heavier Then tick stands apart from them.
+            ? { rowH, count: rows.length, top: trackCy - ctx.trackHeight / 2, bottom: trackCy + ctx.trackHeight / 2 }
+            : { rowH, count: rows.length, top: trackCy - bandHalf - 3, bottom: trackCy + bandHalf + 3 });
+
+    rows.forEach((row, idx) => {
+        const y = rowsTop + idx * rowH;
+        const g = bindRowInteractions(ctx, row, y, rowH);
+        const col = ctx.colors(row);
+        const scale = ctx.scaleFor(row, xRange);
+        const thenX = chartLeft + scale(row.thenValue);
+        const nowX = chartLeft + scale(row.nowValue);
+        const nameY = nameH / 2;
+        const cy = nameH + 4 + trackBlockH / 2;
+        const { thenText, nowText, change, showPair } = lines[idx];
 
         const label = text(g, ctx, row.category, MARGIN.left, nameY, ctx.cat, "start", false, "nvt-cat");
-        ctx.fitLabel(label.node(), nameW);
+        applyFit(label, fittedCats[idx]);
 
         if (change || showPair) {
             const rt = text(g, ctx, "", right, nameY, { size: ctx.badge.size, weight: ctx.badge.weight, family: ctx.badge.family, color: col.changeInk }, "end", true, "nvt-change");
