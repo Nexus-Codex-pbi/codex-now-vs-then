@@ -814,6 +814,7 @@ def t22(browser):
             finally:
                 ctx.close()
             for row in got:
+                check('; Change ' in (row['aria'] or ''), f'trail {fmt} width {width}: aria has no "; Change " part: {row["aria"]!r}')
                 full = row['aria'].split('Change ', 1)[1]
                 text = row['text']
                 if text == '':
@@ -1019,7 +1020,7 @@ def t27(browser):
                         check(f['titleTip'] == title, f'{label}: one-line title tooltip {f["titleTip"]!r}')
                     if f['titleState'] == 'shed':
                         seen['title shed'] += 1
-                        check(f['shedTitleTip'] == title or m['notEnough'] or shown == 0, f'{label}: shed title has no tooltip')
+                        check(f['shedTitleTip'] == title, f'{label}: shed title has no tooltip ({f["shedTitleTip"]!r})')
                     if mode != 'dumbbell' and page.evaluate("!!document.querySelector('.nvt-data-notice[data-nvt-fit]')"):
                         seen['notice fitted'] += 1
                 finally:
