@@ -307,20 +307,342 @@ def named_cases(pw, bundle):
     return ok_all
 
 
+# ── Review matrix (fix round 3, review 2 of 2026-11-19) ─────────────────────────────────────────────────
+# The reviewer's independent matrix, at the tile viewport (the browser window is the tile, so an
+# overflowing host would scroll the document): 5 sizes x 1/7/40/400 rows x 4 styles x padding 0/8/32 x
+# title on/off x 3 host looks x both page modes, each (mode, look, size) one page with in-place updates.
+# Every render must pass MEASURE above and three new rules:
+#   (a) zero drawn rows -> zero scroll range on the root, every element inside the host and every
+#       ancestor (a scrollbar with no rows to scroll, review finding 1);
+#   (b) a populated input ends with rows or the Not-enough-space fallback with its SVG title (finding 2);
+#   (c) dumbbell with every new setting absent (padding 0): the chart/fallback selection equals certified
+#       main's for the same case (finding 3; main built from a git archive copy).
+# Plus an in-place update sequence fit -> fallback -> fit at the finding-1 case, checked at every step,
+# whose last step must equal the first in DOM (attributes in name order).
+REVIEW_SIZES = [(90, 60), (110, 420), (300, 200), (333, 217), (1280, 720)]
+REVIEW_ROWS = (1, 7, 40, 400)
+REVIEW_PADS = (0, 8, 32)
+LOOKS = {'light': '#ffffff', 'dark': '#101020', 'hc': '#000000'}
+MAIN_REF = '12d4e28'
+FALLBACK_TITLE = 'Not enough space to show comparison'
+
+REVIEW_EXTRA = r"""() => {
+  const host = document.getElementById('host');
+  const root = host.querySelector('.now-vs-then-scroll');
+  const ranges = [];
+  // Inside the host: every box a reader can scroll (overflow auto or scroll on that axis). A one-line
+  // ellipsized title is overflow hidden: its clipped text is not a scroll range anyone can reach.
+  for (const e of [...host.querySelectorAll('*'), host]) {
+    if (!(e instanceof HTMLElement)) continue;
+    const s = getComputedStyle(e);
+    const sx = /(auto|scroll)/.test(s.overflowX) && e.scrollWidth > e.clientWidth;
+    const sy = /(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight;
+    if (sx || sy) ranges.push(`${e.className || e.tagName} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
+  }
+  // Every ancestor (the document scrolls whatever overflows it).
+  for (let e = host.parentElement; e; e = e.parentElement)
+    if (e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth)
+      ranges.push(`${e.id ? '#' + e.id : e.tagName.toLowerCase()} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
+  const svg = root && root.querySelector('svg.now-vs-then-svg');
+  const fallback = !!svg && Array.from(svg.querySelectorAll('title')).some(t => t.textContent === '""" + FALLBACK_TITLE + r"""');
+  return {ranges, fallback, drawn: root ? root.querySelectorAll('.metric-row').length : 0};
+}"""
+
+
+def review_rows(n):
+    return [{'category': f'Western depot maintenance line {i:04} section ' + ('North', 'South', 'West')[i % 3],
+             'now': 32 + i * 7 % 47, 'then': 15 + i * 11 % 53} for i in range(n)]
+
+
+def review_config(n, size, style, look, pad, title):
+    c = config(style, size[0], size[1], pad, title, review_rows(n))
+    c['objects']['titleSettings']['titleText'] = 'Monthly depot throughput' if title else ''
+    c.update(highContrast=look == 'hc', pageBackground=LOOKS[look])
+    return c
+
+
+def review_render(page, cfg, first):
+    page.evaluate("""async ([c, first]) => { if (first) { NVT.mountVisual(c); await NVT.instances.host.receipts.licence; }
+        else NVT.updateVisual('host', c); document.querySelector('#host svg')?.getBoundingClientRect(); }""", [cfg, first])
+    failed = page.evaluate('NVT.instances.host.receipts.failed.length')
+    m = page.evaluate(MEASURE)
+    m.update(page.evaluate(REVIEW_EXTRA))
+    if failed:
+        m['problems'].append(f'renderingFailed x{failed}')
+    return m
+
+
+def review_rules(m, n):
+    """The new rules (a) and (b) on one render; MEASURE's problems are already in m['problems']."""
+    out = list(m['problems'])
+    if m['drawn'] == 0 and m['ranges']:
+        out.append(f"(a) zero drawn rows with a scroll range: {m['ranges'][:2]}")
+    if n and m['drawn'] == 0 and not m['fallback']:
+        out.append('(b) populated input with neither rows nor the Not-enough-space fallback title')
+    if n and m['drawn'] not in (0, n):
+        out.append(f"rows in the DOM {m['drawn']} != data rows {n}")
+    return out
+
+
+def build_main_archive():
+    """Certified main from a git archive copy (no worktree), cached under $NVT_OUT/main-archive."""
+    out = OUT_ROOT / 'main-archive'
+    js = out / 'bundle' / 'visual.js'
+    stamp = out / 'ref.txt'
+    if js.exists() and stamp.exists() and stamp.read_text() == MAIN_REF:
+        return js
+    import shutil
+    import subprocess
+    tree = out / 'tree'
+    shutil.rmtree(tree, ignore_errors=True)
+    tree.mkdir(parents=True)
+    repo = HERE.parent
+    tar = subprocess.run(['git', 'archive', '--format=tar', MAIN_REF], cwd=repo, check=True, capture_output=True).stdout
+    subprocess.run(['tar', '-x', '-C', str(tree)], input=tar, check=True)
+    (tree / 'node_modules').symlink_to(repo / 'node_modules')
+    (tree / 'tests').mkdir(exist_ok=True)
+    for f in ('build.cjs', 'source-loader.cjs', 'style-loader.cjs'):
+        shutil.copy(HERE / f, tree / 'tests' / f)
+    # An archive copy is not a git checkout: the build's identity stamp takes the archived ref instead.
+    stamp_src = (tree / 'tests' / 'build.cjs').read_text()
+    git_head = "execSync('git rev-parse HEAD', { cwd: repoRoot }).toString().trim()"
+    if stamp_src.count(git_head) != 1:
+        raise RuntimeError('build.cjs identity stamp not found')
+    (tree / 'tests' / 'build.cjs').write_text(stamp_src.replace(git_head, json.dumps(MAIN_REF)))
+    subprocess.run(['node', str(tree / 'tests' / 'build.cjs')], cwd=tree, env=dict(os.environ, NVT_OUT=str(out)), check=True, capture_output=True)
+    stamp.write_text(MAIN_REF)
+    return js
+
+
+def review_page(browser, quirks, bundle, size):
+    ctx, page, errors = make_page(browser, quirks, bundle)
+    page.set_viewport_size({'width': size[0], 'height': size[1]})
+    return ctx, page, errors
+
+
+def review_cases():
+    for n in REVIEW_ROWS:
+        for style in CHARTS:
+            for pad in REVIEW_PADS:
+                for title in (False, True):
+                    yield n, style, pad, title
+
+
+def review_main_selection(browser, main_bundle):
+    """Main's fallback/chart selection for every dumbbell padding-0 case (new settings absent)."""
+    sel = {}
+    for quirks in (False, True):
+        for look in LOOKS:
+            for size in REVIEW_SIZES:
+                ctx, page, _ = review_page(browser, quirks, main_bundle, size)
+                first = True
+                for n in REVIEW_ROWS:
+                    for title in (False, True):
+                        m = review_render(page, review_config(n, size, 'dumbbell', look, 0, title), first)
+                        first = False
+                        sel[(quirks, look, size, n, title)] = 'fallback' if m['fallback'] else ('chart' if m['drawn'] else 'blank')
+                ctx.close()
+    return sel
+
+
+def selection_of(m):
+    return 'fallback' if m['fallback'] else ('chart' if m['drawn'] else 'blank')
+
+
+# Planted controls for the new rules, each on a render that is clean before the plant.
+# (a) a fallback render given a scroll range: the svg grows 8 px past the room.
+PLANT_A = r"""() => { const root = document.querySelector('#host .now-vs-then-scroll'); const svg = root.querySelector('svg.now-vs-then-svg');
+  svg.setAttribute('height', String(root.clientHeight + 8)); svg.getBoundingClientRect(); }"""
+# (b) the fallback's accessible explanation removed (the blank tile of finding 2).
+PLANT_B = r"""() => { for (const t of document.querySelectorAll('#host svg.now-vs-then-svg title')) t.remove(); }"""
+# (c) a fallback turned into a plotted row (what finding 3's head did at 90x60 with the title on).
+PLANT_C = r"""() => { const svg = document.querySelector('#host svg.now-vs-then-svg');
+  for (const t of svg.querySelectorAll('title')) t.remove();
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'metric-row'); svg.appendChild(g); }"""
+
+
+def review_controls(browser, bundle, main_sel):
+    ok_all = True
+    size, n, style, look, pad, title = (90, 60), 7, 'dumbbell', 'light', 0, True
+    plans = [('a scroll range with zero rows', PLANT_A, '(a) zero drawn rows'),
+             ('b fallback explanation removed', PLANT_B, '(b) populated input'),
+             ('c fallback turned into a chart', PLANT_C, '(c) selection')]
+    for name, plant, expect in plans:
+        ctx, page, _ = review_page(browser, False, bundle, size)
+        cfg = review_config(n, size, style, look, pad, title)
+        clean = review_render(page, cfg, True)
+        want = main_sel[(False, look, size, n, title)]
+        cp = review_rules(clean, n) + ([] if selection_of(clean) == want else [f'(c) selection {selection_of(clean)} != main {want}'])
+        page.evaluate(plant)
+        planted = page.evaluate(MEASURE)
+        planted.update(page.evaluate(REVIEW_EXTRA))
+        pp = review_rules(planted, n) + ([] if selection_of(planted) == want else [f'(c) selection {selection_of(planted)} != main {want}'])
+        ok = not cp and any(expect in p for p in pp)
+        ok_all = ok_all and ok
+        print(f"REVIEW CONTROL {'PASS' if ok else 'FAIL'} ({name}): unplanted {len(cp)} problems {cp[:1]}; "
+              f"planted -> {[p for p in pp if expect in p][:1] or pp[:2]}", flush=True)
+        ctx.close()
+    return ok_all
+
+
+# The host subtree with every element's attributes in name order: re-applying a fitted title adds its title
+# and data attributes after its style on an update, where the first mount added them before (measured at
+# ff5bba6 and at the fix, arrow 640x360: the only difference between the first and last steps).
+CANON_DOM = r"""() => { const walk = n => n.nodeType === 3 ? n.data : n.nodeType !== 1 ? '' :
+  '<' + n.tagName + Array.from(n.attributes).map(a => ' ' + a.name + '=' + JSON.stringify(a.value)).sort().join('') + '>' +
+  Array.from(n.childNodes).map(walk).join('') + '</' + n.tagName + '>';
+  return walk(document.getElementById('host')); }"""
+
+
+def review_sequence(browser, bundle):
+    """Finding 1 in place: fit (640x360) -> fallback (110x420) -> fit (640x360), tapered and arrow, 7 rows,
+    padding 32, title on, both page modes. Every step passes the rules; the last equals the first in DOM."""
+    bad = 0
+    for quirks in (False, True):
+        for style in ('tapered', 'arrow'):
+            ctx, page, _ = review_page(browser, quirks, bundle, (640, 360))
+            doms, notes = [], []
+            for i, size in enumerate([(640, 360), (110, 420), (640, 360)]):
+                page.set_viewport_size({'width': size[0], 'height': size[1]})
+                m = review_render(page, review_config(7, size, style, 'light', 32, True), i == 0)
+                probs = review_rules(m, 7)
+                if i == 1:
+                    # Padding yields first (the starvation rule keeps the largest padding without a scroll range),
+                    # so here, where some padding fits, the title stays whole and some padding stays.
+                    pad_top = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#host .now-vs-then-scroll')).paddingTop)")
+                    if not (pad_top > 0 and m['titleState'] == 'full'):
+                        probs.append(f"padding did not yield first: padding-top {pad_top}px, title {m['titleState']}")
+                doms.append(page.evaluate(CANON_DOM))
+                notes.append(f"{size[0]}x{size[1]} {selection_of(m)}")
+                if probs:
+                    bad += 1
+                    print(f"FAIL review sequence {'quirks' if quirks else 'standards'} {style} step {i} {size}: {probs[:3]}", flush=True)
+            if [n.split()[1] for n in notes] != ['chart', 'fallback', 'chart']:
+                bad += 1
+                print(f"FAIL review sequence {'quirks' if quirks else 'standards'} {style}: steps {notes}, wanted chart, fallback, chart", flush=True)
+            if doms[0] != doms[2]:
+                bad += 1
+                print(f"FAIL review sequence {'quirks' if quirks else 'standards'} {style}: the last fit differs from the first in DOM", flush=True)
+            print(f"REVIEW SEQUENCE {'quirks' if quirks else 'standards'} {style}: {' -> '.join(notes)}; last == first DOM {doms[0] == doms[2]}", flush=True)
+            ctx.close()
+    return bad
+
+
+SWEEP_WIDTHS = range(150, 262, 2)
+
+
+def review_sweep(browser, bundle, main_bundle):
+    """Rule (c) across the dumbbell's chart/fallback boundary, widths 150..260 px in 2 px steps, title on/off,
+    both page modes: 40 depot rows in a 200 px tall tile (the rows scroll, so the scrollbar takes its width on
+    main) and 7 rows in a 150 px tile (on main the title and caption alone make it scroll, where the fix
+    yields that chrome: measured at ff5bba6, head plotted rows at 242..252 px where main showed the
+    fallback). Selection must equal main's at every width. Returns (compared, disagreements, both)."""
+    sel = {}
+    for tag, bnd in (('head', bundle), ('main', main_bundle)):
+        for quirks in (False, True):
+            for n, H in ((40, 200), (7, 150)):
+                ctx, page, _ = review_page(browser, quirks, bnd, (300, H))
+                first = True
+                for w in SWEEP_WIDTHS:
+                    for title in (False, True):
+                        page.set_viewport_size({'width': w, 'height': H})
+                        m = review_render(page, review_config(n, (w, H), 'dumbbell', 'light', 0, title), first)
+                        first = False
+                        sel[(tag, quirks, n, H, w, title)] = selection_of(m)
+                ctx.close()
+    keys = [k[1:] for k in sel if k[0] == 'head']
+    bad = [k for k in keys if sel[('head',) + k] != sel[('main',) + k]]
+    both = Counter(sel[('main',) + k] for k in keys)
+    for k in bad[:10]:
+        print(f"FAIL review sweep {'quirks' if k[0] else 'standards'} rows {k[1]} {k[3]}x{k[2]} title {k[4]}: head {sel[('head',) + k]}, main {sel[('main',) + k]}", flush=True)
+    return len(keys), len(bad), dict(both)
+
+
+def review_matrix(pw, bundle, dump=None):
+    """Returns (renders, failing, fail lines, control ok)."""
+    import hashlib
+    main_bundle = build_main_archive()
+    b = launch(pw, False)
+    main_sel = review_main_selection(b, main_bundle)
+    controls_ok = review_controls(b, bundle, main_sel)
+    total = bad = 0
+    fails = []
+    counts = Counter()
+    doms = {}
+    for quirks in (False, True):
+        mode = 'quirks' if quirks else 'standards'
+        for look in LOOKS:
+            for size in REVIEW_SIZES:
+                ctx, page, errors = review_page(b, quirks, bundle, size)
+                first = True
+                for n, style, pad, title in review_cases():
+                    m = review_render(page, review_config(n, size, style, look, pad, title), first)
+                    first = False
+                    total += 1
+                    probs = review_rules(m, n)
+                    sel = selection_of(m)
+                    counts[sel] += 1
+                    if m['rowScroll']:
+                        counts['row scrollbar'] += 1
+                    if style == 'dumbbell' and pad == 0:
+                        want = main_sel[(quirks, look, size, n, title)]
+                        counts['dumbbell-default compared'] += 1
+                        if sel != want:
+                            probs.append(f'(c) selection {sel} != main {want}')
+                    if dump is not None:
+                        doms[f'{mode} {look} {size[0]}x{size[1]} n{n} {style} pad{pad} title{title}'] = \
+                            hashlib.sha256(page.evaluate("document.getElementById('host').outerHTML").encode()).hexdigest()
+                    if probs:
+                        bad += 1
+                        for p in probs:
+                            counts['rule ' + p.split(')')[0] + ')' if p.startswith('(') else 'MEASURE ' + p.split(':')[0][:40]] += 1
+                        fails.append(f'{mode} {look} {size[0]}x{size[1]} rows {n} {style} pad {pad} title {title}: {probs[:3]}')
+                if errors:
+                    bad += 1
+                    fails.append(f'{mode} {look} {size}: page errors {errors[:2]}')
+                ctx.close()
+    seq_bad = review_sequence(b, bundle)
+    swept, sweep_bad, sweep_main = review_sweep(b, bundle, main_bundle)
+    print(f'REVIEW SWEEP rule (c) at the boundary: {swept} dumbbell renders compared with main {sweep_main}; {sweep_bad} disagree', flush=True)
+    seq_bad += sweep_bad
+    b.close()
+    if dump is not None:
+        Path(dump).write_text(json.dumps(doms, indent=0))
+    print('REVIEW COUNTS', dict(counts), flush=True)
+    return total, bad + seq_bad, fails, controls_ok
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--bundle', default=str(OUT_ROOT / 'bundle' / 'visual.js'))
     ap.add_argument('--json', default='')
+    ap.add_argument('result', nargs='?', default='')  # mutlib passes a result path; unused here
     args = ap.parse_args()
     bundle = Path(args.bundle)
     if not bundle.exists():
         sys.exit(f'missing bundle {bundle}: run node tests/build.cjs first')
+    # NVT_ONLY=review runs only the review matrix (mutation runs); default runs everything.
+    only = os.environ.get('NVT_ONLY', '')
+    if only == 'review':
+        with sync_playwright() as pw:
+            rtotal, rbad, rfails, rctl = review_matrix(pw, bundle, os.environ.get('NVT_DOM_DUMP'))
+        for f in rfails[:20]:
+            print('FAIL review', f)
+        print(f'REVIEW MATRIX {rtotal} renders + sequence: {rbad} failing; controls {"PASS" if rctl else "FAIL"}')
+        print(f'{rtotal - rbad} passed, {rbad} failed')
+        code = 0 if rctl and rbad == 0 else 1
+        print(f'RESULT scrollbars review exit={code}', flush=True)
+        sys.exit(code)
     total = bad = 0
     fails, records = [], []
     reached, scaled = Counter(), Counter()
     with sync_playwright() as pw:
         controls_ok = controls(pw, bundle)
         named_ok = named_cases(pw, bundle)
+        rtotal, rbad, rfails, rctl = review_matrix(pw, bundle, os.environ.get('NVT_DOM_DUMP'))
+        for f in rfails[:20]:
+            print('FAIL review', f)
+        print(f'REVIEW MATRIX {rtotal} renders + sequence: {rbad} failing; controls {"PASS" if rctl else "FAIL"}', flush=True)
         b = launch(pw, False)
         for quirks in (False, True):
             for view in VIEWS:
@@ -379,7 +701,7 @@ def main():
     print(f'SCROLLBARS {total - bad}/{total} renders: rows scroll only when they exceed the room, chrome never scrolls, '
           f'no horizontal or ancestor range, nothing half drawn; {bad} failing; controls {"PASS" if controls_ok else "FAIL"}; '
           f'named cases {"PASS" if named_ok else "FAIL"}')
-    code = 0 if controls_ok and named_ok and coverage_ok and bad == 0 and total > 0 else 1
+    code = 0 if controls_ok and named_ok and coverage_ok and bad == 0 and total > 0 and rctl and rbad == 0 else 1
     print(f'RESULT scrollbars exit={code}', flush=True)
     sys.exit(code)
 

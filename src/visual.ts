@@ -82,6 +82,9 @@ function scalePadding(p: ContentPadding, step: number): ContentPadding {
  *  Comet how many layout degradations (dropped columns / fitted text) the renderer took. */
 interface ContentState { rendered: boolean; level: number; fallbackText: boolean; scrolls: boolean }
 
+/** The fallback's accessible explanation (both renderers write the same SVG title). */
+const FALLBACK_TITLE = "Not enough space to show comparison";
+
 /** Fit state for the starvation rule (added to a renderer's layout level, kept below the 1e6
  *  fallback): drawn below the minimum and scaled down is worse than drawn at its own size, so padding
  *  yields before it forces the scale. Rows that scroll are not a worse state in themselves (Desktop
@@ -90,9 +93,12 @@ interface ContentState { rendered: boolean; level: number; fallbackText: boolean
  *  the tie-break below every other degradation, so padding yields until it goes. */
 const FIT_SCALED = 100000;
 
-/** Lower is better. A drawn chart beats the fallback; fewer degradations beat more. */
+/** Lower is better. A drawn chart beats the fallback; fewer degradations beat more. Among fallbacks
+ *  (review 2, fix round 3): one with a scroll range (a scrollbar with no rows to scroll) is worse than one
+ *  without visible text. */
 function padScore(state: ContentState): number {
-    return state.rendered ? state.level * 2 + (state.scrolls ? 1 : 0) : 1e6 + (state.fallbackText ? 0 : 1);
+    return state.rendered ? state.level * 2 + (state.scrolls ? 1 : 0)
+        : 1e6 + (state.scrolls ? 2 : 0) + (state.fallbackText ? 0 : 1);
 }
 
 interface MetricRow {
@@ -237,6 +243,10 @@ export class Visual implements IVisual {
     /** Chrome yield forced after a draw showed the chrome cut at rest or causing the scroll range (see
      *  renderAt): 1 caption, 2 + tick labels, 3..6 the yieldChrome steps for notices and title. */
     private forcedShed = 0;
+    /** Dumbbell only (review 2, finding 3): the width certified main chose between the chart and the
+     *  Not-enough-space fallback at. A chart that main would not draw is not drawn, whatever width chrome
+     *  yielding or below-minimum scaling hands the renderer; null outside a dumbbell render. */
+    private certifiedWidth: number | null = null;
 
     private readonly contextMenuHandler = (event: MouseEvent): void => {
         const element = event.target instanceof Element ? event.target.closest(".metric-row") : null;
@@ -581,6 +591,10 @@ export class Visual implements IVisual {
                 if (renders++ > 0) this.resetSvg();
                 const p = fitPadding(requestedP);
                 this.applyContentPadding(sc, p);
+                // Only with no content padding requested (the setting main does not have): a padded card has
+                // no certified counterpart, and the starvation rule judges it against its own padding-0 render.
+                this.certifiedWidth = isDumbbell && paddingIsZero(requestedPadding)
+                    ? this.certifiedDrawWidth(sc, p, () => heightOf(rows)) : null;
                 this.fitChrome(p);
                 this.captionShed = this.forcedShed >= 1;
                 this.ticksShed = this.forcedShed >= 2;
@@ -631,6 +645,9 @@ export class Visual implements IVisual {
                     }
                     fitLevel = FIT_SCALED;
                 } else {
+                    // No height at all is left for the drawing (review 2, finding 2): the fallback still
+                    // carries its accessible explanation, as both renderers write it.
+                    this.svg.append("title").text(FALLBACK_TITLE);
                     result = { drawn: false, level: 0 };
                 }
                 const fitted = [this.titleEl, ...this.notices()].some(el => el.hasAttribute("data-nvt-fit"));
@@ -678,9 +695,13 @@ export class Visual implements IVisual {
                         this.forcedShed = before;
                     }
                 }
+                // The fallback is sized here, not after the padding search (review 2, finding 1), so the
+                // scroll range the search judges is the settled one: after the svg takes the room left under
+                // the title, the gutter changes and the title rewraps.
+                if (!result.drawn) this.sizeFallback(sc);
                 this.appendShedTitle();
                 return { rendered: result.drawn, level: result.level + fitLevel, fallbackText: !this.svg.select("text").empty(),
-                    scrolls: sc.scrollHeight > sc.clientHeight };
+                    scrolls: result.drawn ? sc.scrollHeight > sc.clientHeight : this.hasScrollRange(sc) };
             };
             // Starvation rule: padding yields before the content does. When the requested padding
             // leaves the content in a worse state (a dropped column, fitted text, scaled below the
@@ -701,10 +722,17 @@ export class Visual implements IVisual {
                     state = renderAt(requested);
                 }
             }
-            if (!state.rendered) {
-                const p = this.contentPadding;
-                this.svg.attr("height", Math.max(0, this.contentFreeHeight()));
-                this.svg.attr("width", Math.max(0, sc.clientWidth - p.left - p.right));
+            // A view with zero drawn rows has zero scroll range (review 2, finding 1): padding yields first,
+            // then the notices and the title, one step at a time, re-sized at the settled width after each.
+            if (!state.rendered && state.scrolls && !paddingIsZero(this.contentPadding)) state = renderAt(ZERO_PADDING);
+            if (!state.rendered && state.scrolls) {
+                for (const step of this.chromeSteps()) {
+                    if (!this.hasScrollRange(sc)) break;
+                    step();
+                    this.sizeFallback(sc);
+                }
+                this.svg.selectAll("title.nvt-shed-title").remove();
+                this.appendShedTitle();
             }
 
             this.eventService.renderingFinished(options);
@@ -740,6 +768,33 @@ export class Visual implements IVisual {
         let notices = 0;
         sc.querySelectorAll<HTMLElement>(".nvt-range-notice, .nvt-data-notice").forEach(n => { notices += flow(n); });
         return sc.clientHeight - this.contentPadding.top - this.contentPadding.bottom - flow(this.titleEl) - notices;
+    }
+
+    /** The width certified main judged the dumbbell at: the chrome as main draws it, in flow, and the svg at
+     *  the whole list's height (caption and tick labels on) and zero width, so a layout that scrolls on main
+     *  gives the scrollbar its width first. The svg goes back to zero size; fitChrome then refits the chrome. */
+    private certifiedDrawWidth(sc: HTMLElement, p: ContentPadding, fullHeight: () => number): number {
+        [this.titleEl, ...this.notices()].forEach(el => this.clearChromeFit(el));
+        this.captionShed = false;
+        this.ticksShed = false;
+        this.svg.attr("width", 0).attr("height", fullHeight());
+        const width = Math.max(0, sc.clientWidth - p.left - p.right);
+        this.svg.attr("width", 0).attr("height", 0);
+        return width;
+    }
+
+    /** The fallback takes the room left under the title, written once as certified main writes it (main's
+     *  size can be stale once its write removes the gutter: measured at 110x420, seven rows, title on, main
+     *  writes 344 where the settled room is 360; a second write would change that fitted legacy render).
+     *  Whatever scroll range is left after the write is then judged by the caller. */
+    private sizeFallback(sc: HTMLElement): void {
+        const p = this.contentPadding;
+        this.svg.attr("height", Math.max(0, this.contentFreeHeight()));
+        this.svg.attr("width", Math.max(0, sc.clientWidth - p.left - p.right));
+    }
+
+    private hasScrollRange(sc: HTMLElement): boolean {
+        return sc.scrollHeight > sc.clientHeight || sc.scrollWidth > sc.clientWidth;
     }
 
     /** Desktop round 1: the title and the notices fit the box or are shed, never half drawn. A title
@@ -1880,7 +1935,12 @@ export class Visual implements IVisual {
         const nowWidths = this.measureTextWidths(rows.map(row => this.formatRowValue(row.nowValue, row)),
             { size: valFontSize, family: valueFontFamily, weight: valueWeight, tabular: true });
         const valueWidths = rows.map((_, i) => thenWidths[i] + nowWidths[i] + 12);
-        if (chartWidth < Math.max(dotRadius * 2 + 16, captionWidth, ...valueWidths)) {
+        const minChart = Math.max(dotRadius * 2 + 16, captionWidth, ...valueWidths);
+        // Review 2, finding 3: the chart-or-fallback choice is the one certified main made at its own width.
+        const cw = this.certifiedWidth;
+        const certifiedChart = cw === null
+            || (cw - margin.right - badgeWidth) - (margin.left + Math.min(cw * 0.25, 160)) >= minChart;
+        if (chartWidth < minChart || !certifiedChart) {
             this.svg.append("title").text("Not enough space to show comparison");
             if (width >= 180 && this.contentFreeHeight() >= 24) {
                 this.svg.append("text").attr("x", width / 2).attr("y", 18)

@@ -18,6 +18,12 @@ Named legacy delta (Desktop round 2, owner rule 2026-11-19):
   then shed) so nothing scrolls and nothing is half drawn. Round 1's title fitting (a title taller than
   40% of the box becomes one line, taller than 50% is shed) belongs to the same delta.
 
+Fix round 3 (review 2, finding 3): the chart/fallback selection must equal main's in every padding-0 case,
+fitted or not (chrome yielding never turns main's Not-enough-space screen into a chart), and the reviewer's
+legacy matrix (5 tile sizes x 1/7/40/400 depot rows x title x light/dark/high contrast, fresh mounts at the
+tile viewport) is compared the same way: fitted on main -> identical DOM and pixels; every case -> same
+selection.
+
 Usage: NVT_CHROME=... NVT_OUT=... python3 tests/legacy_fit.py"""
 import hashlib
 import io
@@ -86,6 +92,44 @@ def fresh(browser, bundle, quirks, cfg):
     out = (page.evaluate(DOM), hashlib.sha256(pixels.tobytes() + repr(pixels.size).encode()).hexdigest())
     ctx.close()
     return out
+
+
+def review_run(browser, bundle, quirks):
+    """Fix round 3: the reviewer's legacy matrix, fresh mounts at the tile viewport (5 sizes x 1/7/40/400 depot
+    rows x title on/off x light/dark/high contrast), every new setting absent."""
+    out = {}
+    for size in sb.REVIEW_SIZES:
+        ctx, page, errors = sb.review_page(browser, quirks, bundle, size)
+        for n in sb.REVIEW_ROWS:
+            for look in sb.LOOKS:
+                for title in (False, True):
+                    cfg = sb.review_config(n, size, 'dumbbell', look, 0, title)
+                    page.evaluate("() => { NVT.instances.host?.visual.destroy?.(); document.body.replaceChildren(); }")
+                    m = sb.review_render(page, cfg, True)
+                    pixels = Image.open(io.BytesIO(page.screenshot())).convert('RGB')
+                    out[f'{size[0]}x{size[1]} rows {n} {look} title {title}'] = {
+                        'dom': page.evaluate(DOM), 'px': hashlib.sha256(pixels.tobytes()).hexdigest(),
+                        'problems': m['problems'], 'sel': sb.selection_of(m)}
+        if errors:
+            out[f'{size} page errors'] = {'dom': '', 'px': '', 'problems': errors[:2], 'sel': 'error'}
+        ctx.close()
+    return out
+
+
+def review_compare(browser, head, mainb, quirks):
+    """Fitted on main -> head identical in DOM and pixels; every case -> the same chart/fallback selection."""
+    mode = 'quirks' if quirks else 'standards'
+    h, m = review_run(browser, head, quirks), review_run(browser, mainb, quirks)
+    fitted = [k for k in m if not m[k]['problems']]
+    same = [k for k in fitted if h[k]['dom'] == m[k]['dom'] and h[k]['px'] == m[k]['px']]
+    disagree = [k for k in m if h[k]['sel'] != m[k]['sel']]
+    print(f'LEGACY_FIT {mode} review matrix: {len(m)} cases; fitted on main {len(fitted)}; head == main {len(same)}/{len(fitted)} (DOM + pixels); '
+          f'fallback disagreements with main {len(disagree)}', flush=True)
+    for k in [k for k in fitted if k not in same][:10]:
+        print(f'LEGACY_FIT FAIL {mode} review {k}: fitted on main but the head differs (DOM {h[k]["dom"] == m[k]["dom"]}, pixels {h[k]["px"] == m[k]["px"]})')
+    for k in disagree[:10]:
+        print(f'LEGACY_FIT FAIL {mode} review {k}: head selects {h[k]["sel"]}, main {m[k]["sel"]}')
+    return (len(fitted) - len(same)) + len(disagree)
 
 
 def main():
@@ -159,6 +203,13 @@ def main():
                 bad += 1
                 print(f'LEGACY_FIT FAIL {mode} {n}: differs from main with no chrome yielded')
             print(f'LEGACY_FIT {mode} differing cases with no chrome yielded: {len(unexplained)}')
+            # Fix round 3 (review 2, finding 3): chrome yielding never turns main's fallback into a chart, or back.
+            disagree = [n for n in cmp if h[n]['notEnough'] != m[n]['notEnough']]
+            for n in disagree:
+                bad += 1
+                print(f'LEGACY_FIT FAIL {mode} {n}: fallback head {h[n]["notEnough"]}, main {m[n]["notEnough"]}')
+            print(f'LEGACY_FIT {mode} fallback disagreements with main over the gate matrix: {len(disagree)} of {len(cmp)}')
+            bad += review_compare(b, head, mainb, quirks)
         b.close()
     print(f'RESULT legacy_fit exit={1 if bad else 0}')
     sys.exit(1 if bad else 0)

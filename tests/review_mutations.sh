@@ -83,4 +83,18 @@ mut d7-trail-per-node-fit-restored $C T28 'const { thenText, nowText, change, sh
 # Re-aimed (2026-11-19): d7-batched-fit-off-by-one (accept only below width - 1) survived at 65c4c97 because a
 # prefix rarely measures inside that 1 px band; the batched fit returning one character short is the defect.
 mut d7-batched-fit-one-char-short $V T18,T19,T22,T27,T29 'out[job.i] = job.chars.slice(0, job.lo)' 'out[job.i] = job.chars.slice(0, Math.max(0, job.lo - 1))'
+# Fix round 3 (review 2 of 2026-11-19): detected by the review matrix in scrollbars.py (NVT_ONLY=review).
+mutsb() {
+  [ -n "${MUT_FILTER:-}" ] && [[ "$1" != *"$MUT_FILTER"* ]] && return
+  mutrun "$1" "$2" scrollbars.py review "$3" "$4" "$NVT_OUT/review-mutation-sb.json"
+}
+# Finding 3: main's chart/fallback choice.
+mutsb f3-certified-width-ignored $V 'const certifiedChart = cw === null' 'const certifiedChart = true || cw === null'
+mutsb f3-certified-width-without-main-scrollbar $V 'this.svg.attr("width", 0).attr("height", fullHeight());' 'this.svg.attr("width", 0).attr("height", 0);'
+# Finding 2: a zero-height drawing keeps the fallback's accessible explanation.
+mutsb f3-zero-height-fallback-no-title $V 'this.svg.append("title").text(FALLBACK_TITLE);' 'void FALLBACK_TITLE;'
+# Finding 1: the fallback is sized and judged at its settled width, and the scroll range costs padding.
+mutsb f3-fallback-not-sized-in-render $V 'if (!result.drawn) this.sizeFallback(sc);' 'if (!result.drawn) void sc;'
+mutsb f3-score-ignores-fallback-scroll $V '+ (state.scrolls ? 2 : 0) +' '+'
+mutsb f3-no-final-yield $V 'if (!state.rendered && state.scrolls) {' 'if (false) {'
 mut_summary review
