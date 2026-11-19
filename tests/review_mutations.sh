@@ -51,8 +51,11 @@ mut i2-shed-title-no-tooltip $V T27 'this.appendShedTitle();' 'void 0;'
 # i2-shed-rows-unnamed, i2-scrollbar-backstop-removed, i2-padding-yields-per-shed-row. Re-aimed:
 # i2-padding-does-not-yield-to-rows is d2-padding-does-not-yield-to-scale (rows scrolling is not a fit state).
 # Desktop round 2. Rule 1: rows scroll, chrome never causes scrolling.
-mut d2-chrome-never-yields $V T27 'const yielded = this.yieldChrome(' 'const yielded = false && this.yieldChrome('
-mut d2-caption-not-shed $V T27 'this.captionShed = level >= 1;' 'this.captionShed = false;'
+# Dropped on measurement (2026-11-19, review run at 65c4c97): d2-chrome-never-yields (yieldChrome disabled)
+# passed T27. The redraw backstop (a scroll range while the last row fits the room) sheds the same steps in
+# the same order, one redraw per step, so yieldChrome only saves redraws; d2-scaled-chrome-scroll-not-yielded
+# is the mutant that removes the backstop and is killed.
+mut d2-caption-not-shed $V T27 'this.captionShed = level >= 1 || this.forcedShed >= 1;' 'this.captionShed = false;'
 mut d2-chrome-yields-while-rows-scroll $V T27 '            setShed(0);
             return false;' '            return false;'
 mut d2-not-enough-keeps-fitted-chrome $V T27 'if (!result.drawn && (yielded || fitted)) {' 'if (false) {'
@@ -69,11 +72,15 @@ mut d2-rows-and-scale-cut-to-the-room $V T27 'if (scale === 1) {
 mut d2-width-read-before-height $V T27 '                this.svg.attr("height", contentH * scale);
                 const drawWidth = Math.max(0, sc.clientWidth - p.left - p.right);' '                const drawWidth = Math.max(0, sc.clientWidth - p.left - p.right);
                 this.svg.attr("height", contentH * scale);'
-mut d2-scroller-outside-card $V T27 '.style("height", "100%")' '.style("height", "calc(100% + 12px)")'
+# Re-anchored (2026-11-19): the constructor's height: 100% is overwritten by update() with the viewport
+# height, so the first anchor was an equivalent mutant (it survived at 65c4c97).
+mut d2-scroller-outside-card $V T27 'style("height", height + "px");' 'style("height", (height + 12) + "px");'
 # Rule 7: Comet many rows in linear time (T28), with the fitted output unchanged (T18/T19/T22/T27).
 # Dropped on measurement (2026-11-19, review run at c89e650): d7-one-fit-batch-per-label (one fitTexts call per
 # label) and d7-prefetch-ignored (no batched width prefetch) both kept 4000 rows inside the 6000 ms budget and
 # changed no output, so neither is a defect the rule-7 contract can see; the quadratic per-node fit is.
 mut d7-trail-per-node-fit-restored $C T28 'const { thenText, nowText, change, showPair } = lines[idx];' 'const { thenText, nowText, change, showPair } = lines[idx]; ctx.fitLabel(ctx.svg.append("text").text(row.category).node() as SVGTextElement, 40 + idx % 7);'
-mut d7-batched-fit-off-by-one $V T18,T19,T22,T27 'if (stepWidths[k] <= widths[job.i]) job.lo = mid;' 'if (stepWidths[k] < widths[job.i] - 1) job.lo = mid;'
+# Re-aimed (2026-11-19): d7-batched-fit-off-by-one (accept only below width - 1) survived at 65c4c97 because a
+# prefix rarely measures inside that 1 px band; the batched fit returning one character short is the defect.
+mut d7-batched-fit-one-char-short $V T18,T19,T22,T27,T29 'out[job.i] = job.chars.slice(0, job.lo)' 'out[job.i] = job.chars.slice(0, Math.max(0, job.lo - 1))'
 mut_summary review

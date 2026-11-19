@@ -1148,6 +1148,52 @@ def t28(browser):
     print(f'   4000 comet rows drawn in ms {timings} (budget {MANY_ROWS_BUDGET_MS} ms)')
 
 
+# ── T29 (Desktop round 2, rule 7): the batched category fit is the longest prefix that fits ──
+# Tapered and Arrow give every category label the same width, catW - 8, with the track starting at
+# MARGIN.left + catW + 8, so the width is the track's x minus the label's x minus 16. A fitted label must
+# measure inside that width, and one more character plus the ellipsis must not; an unfitted one fits whole.
+FIT_ROWS = [{'category': f'{name} regional operations revenue line {i + 1}', 'now': 100 + i * 9, 'then': 120 + i * 5}
+            for i, name in enumerate(['Northern Territory', 'Western Australia', 'Queensland', 'New South Wales', 'Victoria', 'Tasmania'])] \
+    + [{'category': 'NPS', 'now': 42, 'then': 40}]
+FIT_CHECK_JS = """() => {
+    const out = {fitted: 0, whole: 0, problems: []};
+    for (const g of document.querySelectorAll('#host .metric-row')) {
+        const label = g.querySelector('text.nvt-cat'), track = g.querySelector('rect.nvt-track');
+        if (!label || !track) { out.problems.push('row without a category label or track'); continue; }
+        const W = Number(track.getAttribute('x')) - Number(label.getAttribute('x')) - 16;
+        const probe = label.cloneNode(false);
+        label.parentNode.appendChild(probe);
+        const width = t => { probe.textContent = t; return probe.getBBox().width; };
+        const full = label.getAttribute('aria-label');
+        const shown = label.textContent;
+        if (full === null) {
+            out.whole += 1;
+            if (width(shown) > W + 0.5) out.problems.push(`unfitted "${shown}" ${width(shown).toFixed(1)} > ${W}`);
+        } else {
+            out.fitted += 1;
+            const chars = Array.from(full), k = Array.from(shown).length - 1;
+            if (!shown.endsWith('\\u2026') || chars.slice(0, k).join('') + '\\u2026' !== shown) out.problems.push(`fitted "${shown}" is not a prefix of "${full}" plus an ellipsis`);
+            else if (width(shown) > W + 0.5) out.problems.push(`fitted "${shown}" ${width(shown).toFixed(1)} > ${W}`);
+            else if (k < chars.length && width(chars.slice(0, k + 1).join('') + '\\u2026') <= W) out.problems.push(`fitted "${shown}" is not the longest prefix: one more character fits in ${W}`);
+        }
+        probe.remove();
+    }
+    return out;
+}"""
+
+
+def t29(browser):
+    for mode in ('tapered', 'arrow'):
+        for w in (480, 640, 900):
+            ctx, page, _ = mount(browser, FIT_ROWS, mode, extra={'width': w, 'height': 600})
+            try:
+                r = page.evaluate(FIT_CHECK_JS)
+                check(r['fitted'] > 0 and r['whole'] > 0 and not r['problems'],
+                      f'{mode} {w}px: fitted {r["fitted"]} whole {r["whole"]} problems {r["problems"][:2]}')
+            finally:
+                ctx.close()
+
+
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
          ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12),
@@ -1161,7 +1207,8 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T25', 'Comet negatives use U+2212, dumbbell keeps the hyphen', t25),
          ('T26', 'Many Rows: 4000 dumbbell rows drawn inside the budget', t26),
          ('T27', 'rows scroll, chrome never does, nothing half drawn, shed chrome reachable', t27),
-         ('T28', 'Many Rows: 4000 rows per Comet style drawn inside the budget', t28)]
+         ('T28', 'Many Rows: 4000 rows per Comet style drawn inside the budget', t28),
+         ('T29', 'batched category fit is the longest prefix that fits', t29)]
 
 
 def main():
