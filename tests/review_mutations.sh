@@ -56,6 +56,9 @@ mut d2-caption-not-shed $V T27 'this.captionShed = level >= 1;' 'this.captionShe
 mut d2-chrome-yields-while-rows-scroll $V T27 '            setShed(0);
             return false;' '            return false;'
 mut d2-not-enough-keeps-fitted-chrome $V T27 'if (!result.drawn && (yielded || fitted)) {' 'if (false) {'
+mut d2-cut-caption-left-half-drawn $V T27 'need = this.chromeCutAtRest(sc);' 'need = 0;'
+mut d2-scaled-chrome-scroll-not-yielded $V T27 'need = Math.max(need, this.forcedShed + 1);' 'need = Math.max(need, 0);'
+mut d2-cut-notice-left-half-drawn $V T27 'need = Math.max(need, 3, this.forcedShed + 1);' 'need = Math.max(need, 0);'
 mut d2-padding-does-not-yield-to-scale $V T27 'level: result.level + fitLevel' 'level: result.level'
 # Rule 2: every row is drawn and the scale comes from all rows; the certified row scroller stays.
 mut d2-root-overflow-hidden $V T27 '.style("overflow-y", "auto")' '.style("overflow-y", "hidden")'
@@ -68,8 +71,9 @@ mut d2-width-read-before-height $V T27 '                this.svg.attr("height", 
                 this.svg.attr("height", contentH * scale);'
 mut d2-scroller-outside-card $V T27 '.style("height", "100%")' '.style("height", "calc(100% + 12px)")'
 # Rule 7: Comet many rows in linear time (T28), with the fitted output unchanged (T18/T19/T22/T27).
+# Dropped on measurement (2026-11-19, review run at c89e650): d7-one-fit-batch-per-label (one fitTexts call per
+# label) and d7-prefetch-ignored (no batched width prefetch) both kept 4000 rows inside the 6000 ms budget and
+# changed no output, so neither is a defect the rule-7 contract can see; the quadratic per-node fit is.
 mut d7-trail-per-node-fit-restored $C T28 'const { thenText, nowText, change, showPair } = lines[idx];' 'const { thenText, nowText, change, showPair } = lines[idx]; ctx.fitLabel(ctx.svg.append("text").text(row.category).node() as SVGTextElement, 40 + idx % 7);'
-mut d7-one-fit-batch-per-label $C T28 'return ctx.fitTexts(ctx.rows.map(row => row.category), widths, ctx.cat);' 'return ctx.rows.map((row, i) => ctx.fitTexts([row.category], [widths[i]], ctx.cat)[0]);'
 mut d7-batched-fit-off-by-one $V T18,T19,T22,T27 'if (stepWidths[k] <= widths[job.i]) job.lo = mid;' 'if (stepWidths[k] < widths[job.i] - 1) job.lo = mid;'
-mut d7-prefetch-ignored $V T28 'if (missing.length === 0) return;' 'return;'
 mut_summary review

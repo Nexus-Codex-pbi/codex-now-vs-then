@@ -73,19 +73,22 @@ MEASURE = r"""() => {
   const rows = Array.from(root.querySelectorAll('.metric-row'));
   let rowsBottom = -Infinity;
   for (const g of rows) rowsBottom = Math.max(rowsBottom, g.getBoundingClientRect().bottom);
-  // How far the rows reach past the viewport bottom at rest (scrollTop 0). Rows only: the title, the
-  // notices and the x axis caption are chrome; the tick row is part of the plot and sits under the rows.
-  const rowExcess = rows.length ? rowsBottom - box.b : -Infinity;
+  // How far the rows reach past the room at rest (scrollTop 0). Rows only: the title, the notices and the
+  // x axis caption are chrome; the tick row is part of the plot and sits under the rows. The room is the
+  // scroller's content box: with content padding the scroll range always includes the bottom padding, so
+  // rows that pass the content box (even while still painted inside the padding) are what makes it scroll.
+  const roomBottom = box.b - parseFloat(getComputedStyle(root).paddingBottom || '0');
+  const rowExcess = rows.length ? rowsBottom - roomBottom : -Infinity;
   const vRange = root.scrollHeight > root.clientHeight;
   const sy = getComputedStyle(root).overflowY;
   if (root.scrollTop !== 0) out.push(`not at rest: scrollTop ${root.scrollTop}`);
   let rowScroll = false;
   if (rowExcess > tol) {
     // Rows really exceed the room: they must be reachable by a real vertical scroller.
-    if (!vRange || !/(auto|scroll)/.test(sy)) out.push(`rows unreachable: rows end ${rowExcess.toFixed(1)}px below the viewport, overflow-y ${sy}, scroll range ${vRange}`);
+    if (!vRange || !/(auto|scroll)/.test(sy)) out.push(`rows unreachable: rows end ${rowExcess.toFixed(1)}px below the room, overflow-y ${sy}, scroll range ${vRange}`);
     else rowScroll = true;
   } else if (vRange) {
-    out.push(`chrome-caused scroll range: scrollHeight ${root.scrollHeight} > clientHeight ${root.clientHeight} while every row fits (rows end ${(-rowExcess).toFixed(1)}px above the viewport bottom)`);
+    out.push(`chrome-caused scroll range: scrollHeight ${root.scrollHeight} > clientHeight ${root.clientHeight} while every row fits (rows end ${(-rowExcess).toFixed(1)}px above the room's bottom)`);
   }
   // 4. Gutters: only the row scroller may paint one, and only while the rows scroll.
   let maxGutter = 0;

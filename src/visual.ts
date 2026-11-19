@@ -234,6 +234,9 @@ export class Visual implements IVisual {
      *  make content that otherwise fits scroll (yieldChrome). */
     private captionShed = false;
     private ticksShed = false;
+    /** Chrome yield forced after a draw showed the chrome cut at rest or causing the scroll range (see
+     *  renderAt): 1 caption, 2 + tick labels, 3..6 the yieldChrome steps for notices and title. */
+    private forcedShed = 0;
 
     private readonly contextMenuHandler = (event: MouseEvent): void => {
         const element = event.target instanceof Element ? event.target.closest(".metric-row") : null;
@@ -579,8 +582,9 @@ export class Visual implements IVisual {
                 const p = fitPadding(requestedP);
                 this.applyContentPadding(sc, p);
                 this.fitChrome(p);
-                this.captionShed = false;
-                this.ticksShed = false;
+                this.captionShed = this.forcedShed >= 1;
+                this.ticksShed = this.forcedShed >= 2;
+                this.chromeSteps().slice(0, Math.max(0, this.forcedShed - 2)).forEach(step => step());
                 // Desktop round 2 (owner, 2026-11-19: "the scrollbars should be there if the window isn't
                 // wide enough to show the details"): every row is drawn and the rows scroll, exactly as in
                 // the certified visual. Chrome (title, notices, the x axis caption) is never the reason for
@@ -589,8 +593,8 @@ export class Visual implements IVisual {
                 const inner = Math.max(0, sc.clientHeight - p.top - p.bottom);
                 let contentH = heightOf(rows);
                 const yielded = this.yieldChrome(inner, contentH, (level: number) => {
-                    this.captionShed = level >= 1;
-                    this.ticksShed = level >= 2;
+                    this.captionShed = level >= 1 || this.forcedShed >= 1;
+                    this.ticksShed = level >= 2 || this.forcedShed >= 2;
                     contentH = heightOf(rows);
                     return contentH;
                 });
@@ -641,6 +645,38 @@ export class Visual implements IVisual {
                     contentH = heightOf(rows);
                     this.svg.attr("height", contentH);
                     result = draw(rows, Math.max(0, sc.clientWidth - p.left - p.right));
+                }
+                // yieldChrome judges the unscaled content. Below the minimum the drawing is scaled, so the
+                // drawn result is checked too: (a) while the rows scroll, the caption and the tick-label row
+                // scroll with them below the rows, as in the certified visual, but squeezed rows can leave one
+                // of them straddling the viewport's bottom edge at rest: it is left out instead of half drawn;
+                // (b) a scroll range while every row fits the room is chrome-caused: the chrome yields one
+                // more step (caption, tick labels, notices, title) and the content is drawn again.
+                let need = 0;
+                if (result.drawn) {
+                    need = this.chromeCutAtRest(sc);
+                    // A notice (below the chart, in flow) straddling the bottom edge: one line, then shed.
+                    const edge = sc.getBoundingClientRect().top + sc.clientTop + sc.clientHeight;
+                    if (this.forcedShed < 4 && this.notices().some(n => {
+                        if (n.style.display === "none" || n.getAttribute("data-nvt-shed") === "true") return false;
+                        const b = n.getBoundingClientRect();
+                        return b.top < edge - 0.5 && b.bottom > edge + 0.5;
+                    })) need = Math.max(need, 3, this.forcedShed + 1);
+                    const lastRow = this.svg.selectAll<SVGGElement, unknown>(".metric-row").nodes().pop();
+                    const roomBottom = sc.getBoundingClientRect().top + sc.clientTop + sc.clientHeight - p.bottom;
+                    if (sc.scrollHeight > sc.clientHeight && lastRow && lastRow.getBoundingClientRect().bottom <= roomBottom + 0.5
+                        && this.forcedShed < 2 + this.chromeSteps().length) {
+                        need = Math.max(need, this.forcedShed + 1);
+                    }
+                }
+                if (need > this.forcedShed) {
+                    const before = this.forcedShed;
+                    this.forcedShed = need;
+                    try {
+                        return renderAt(requestedP);
+                    } finally {
+                        this.forcedShed = before;
+                    }
                 }
                 this.appendShedTitle();
                 return { rendered: result.drawn, level: result.level + fitLevel, fallbackText: !this.svg.select("text").empty(),
@@ -784,17 +820,34 @@ export class Visual implements IVisual {
         h = setShed(1);
         if (fits()) return true;
         h = setShed(2);
-        const steps: Array<() => void> = [
+        for (const step of this.chromeSteps()) {
+            if (fits()) return true;
+            step();
+        }
+        return true;
+    }
+
+    /** The chrome yield steps after the caption and the tick labels, in order: the notices drop to one
+     *  line, the notices are shed, the title drops to one line, the title is shed. */
+    private chromeSteps(): Array<() => void> {
+        const flow = (el: HTMLElement): number => el.style.display === "none" || el.getAttribute("data-nvt-shed") === "true" ? 0 : el.offsetHeight;
+        return [
             () => this.notices().forEach(n => { if (flow(n) > 0 && n.getAttribute("data-nvt-fit") !== "line") this.chromeToLine(n); }),
             () => this.notices().forEach(n => { if (flow(n) > 0) this.chromeToShed(n); }),
             () => { if (flow(this.titleEl) > 0 && this.titleEl.getAttribute("data-nvt-fit") !== "line") this.chromeToLine(this.titleEl); },
             () => { if (flow(this.titleEl) > 0) this.chromeToShed(this.titleEl); },
         ];
-        for (const step of steps) {
-            if (fits()) return true;
-            step();
-        }
-        return true;
+    }
+
+    /** 2 when a tick label, 1 when the x axis caption, is cut by the scroll viewport's bottom edge at rest
+     *  (top above the edge, bottom below it); 0 when neither is. */
+    private chromeCutAtRest(sc: HTMLElement): number {
+        const edge = sc.getBoundingClientRect().top + sc.clientTop + sc.clientHeight;
+        const cut = (selector: string): boolean => Array.from(this.svg.node()?.querySelectorAll(selector) ?? []).some(el => {
+            const b = el.getBoundingClientRect();
+            return (b.width > 0 || b.height > 0) && b.top < edge - 0.5 && b.bottom > edge + 0.5;
+        });
+        return cut(".axis-tick-label") ? 2 : cut(".x-axis-title") ? 1 : 0;
     }
 
     /** The shed title stays reachable by tooltip over the chart. */
