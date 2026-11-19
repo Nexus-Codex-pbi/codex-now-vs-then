@@ -189,35 +189,35 @@ def p02(browser):
         for title in (False, True):
             extra = {'titleSettings': {'showTitle': True, 'titleText': 'Quarterly comparison'}} if title else {}
             for side in SIDES:
-                rows = TALL  # content taller than the viewport: rows are fitted (shed) to the padded height
+                rows = TALL  # content taller than the viewport, so the bottom edge is the scroll end on every side test
                 got = {}
                 for n in (0, 8, 32):
                     ctx, page, errors = mount(browser, rows, mode, objects=render.deep_merge(extra, pad(**{side: n})))
                     try:
+                        if side == 'bottom':
+                            page.evaluate("document.querySelector('.now-vs-then-scroll').scrollTop = 1e6")
                         g = geom(page)
-                        check(g['scrollHeight'] <= g['clientHeight'] and g['scrollTop'] == 0, f'{mode} {side}={n}: scroll range {g["scrollHeight"]} > {g["clientHeight"]}')
                         check(not errors, f'{mode} {side}={n}: page errors {errors}')
                         check(g['rows'] > 0 and not g['notEnough'], f'{mode} {side}={n}: content not drawn')
+                        # Desktop round 2: the rows scroll (every row in the DOM, a real scroll range), as certified.
+                        check(g['rows'] == len(rows) and g['scrollHeight'] > g['clientHeight'],
+                              f'{mode} {side}={n}: {g["rows"]} of {len(rows)} rows, scroll range {g["scrollHeight"]} vs {g["clientHeight"]}')
                         got[n] = (edges(g), ink(g), g)
                     finally:
                         ctx.close()
                 e0, i0, _ = got[0]
                 for n in (8, 32):
                     e, i, g = got[n]
-                    if side == 'bottom':
-                        # Desktop round 1 item 2: no scrolling, rows are fitted. The bottom is the space left after
-                        # whole rows: it must hold the padding, and the padding may cost rows but never add one.
-                        check(e['bottom'] >= n - 0.01, f'{mode} title={title} bottom={n}: content ends {e["bottom"]:.3f} px above the box bottom, padding {n}')
-                        check(g['rows'] <= got[0][2]['rows'], f'{mode} title={title} bottom={n}: {g["rows"]} rows, more than {got[0][2]["rows"]} at 0')
-                    else:
-                        check(near(e[side] - e0[side], n), f'{mode} title={title} {side}={n}: edge moved {e[side] - e0[side]:.3f}, expected {n}')
+                    check(near(e[side] - e0[side], n), f'{mode} title={title} {side}={n}: edge moved {e[side] - e0[side]:.3f}, expected {n}')
                     for other in SIDES:
-                        if other != side and other != 'bottom':  # bottom is not an edge in a fitted layout (see above)
+                        if other != side:
                             check(near(e[other], e0[other]), f'{mode} title={title} {side}={n}: {other} edge moved {e[other] - e0[other]:.3f}')
                     if side == 'left':
                         check(near(i['left'] - i0['left'], n, 0.5), f'{mode} {side}={n}: ink left moved {i["left"] - i0["left"]:.2f}')
                     if side == 'right':
                         check(near(i0['right'] - i['right'], n, 0.5), f'{mode} {side}={n}: ink right moved {i0["right"] - i["right"]:.2f}')
+                    if side == 'bottom':
+                        check(near(g['scrollHeight'] - got[0][2]['scrollHeight'], n), f'{mode} bottom={n}: scroll extent grew {g["scrollHeight"] - got[0][2]["scrollHeight"]}')
                     lines += 1
     print(f'  P02 {lines} side/size/mode/title combinations exact')
 
@@ -309,9 +309,7 @@ def p04(browser):
 def p05(browser):
     cases = [
         ('arrow', FIX['normal'], (360, 520)), ('tapered', FIX['longlabels'], (360, 520)),
-        ('trail', FIX['longlabels'], (300, 400)), ('dumbbell', FIX['normal'], (300, 520)),
-        # dumbbell moved from 300x400 (Desktop round 1 item 2): there 4 of 6 rows show at ANY padding, so the list
-        # sheds either way and padding is honoured (state classes); at 300x520 all 6 fit only if padding yields.
+        ('trail', FIX['longlabels'], (300, 400)), ('dumbbell', FIX['normal'], (300, 400)),
     ]
     yielded = 0
     for mode, rows, size in cases:
@@ -330,16 +328,15 @@ def p05(browser):
         finally:
             ctx0.close(); ctx1.close()
     check(yielded >= 3, f'only {yielded} of 4 starvation cases yielded: the cases do not exercise the rule')
-    # room to spare: the full request is honoured. 1024x560 no longer has room for 64 (6 rows need 498 px;
-    # 560 - 128 would shed rows, so padding yields there, by design), so the roomy case is 1024x760.
+    # room to spare: the full request is honoured
     for mode in MODES:
-        ctx, page, _ = mount(browser, FIX['normal'], mode, objects=pad(top=64, right=64, bottom=64, left=64), size=(1024, 760))
+        ctx, page, _ = mount(browser, FIX['normal'], mode, objects=pad(top=64, right=64, bottom=64, left=64))
         try:
             p = geom(page)['pad']
-            check(all(p[s] == 64 for s in SIDES), f'{mode} 1024x760: 64 not applied in full: {p}')
+            check(all(p[s] == 64 for s in SIDES), f'{mode} wide: 64 not applied in full: {p}')
         finally:
             ctx.close()
-    print(f'  P05 {yielded} of 4 starved cases yielded and kept the zero-padding content state; 1024x760 cases applied 64 in full')
+    print(f'  P05 {yielded} of 4 starved cases yielded and kept the zero-padding content state; wide cases applied 64 in full')
 
 
 # ── P06 (T6): odd values clamp safely ──

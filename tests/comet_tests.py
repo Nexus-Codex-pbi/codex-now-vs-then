@@ -964,7 +964,7 @@ def t26(browser):
         context.close()
 
 
-# ── T27 (item 2): nothing scrolls, nothing is half drawn; shed rows and title stay reachable ──
+# ── T27 (Desktop round 2): rows scroll, chrome never does; nothing half drawn; shed chrome reachable ──
 SB_ROWS = [
     {'category': 'Revenue', 'now': 247900, 'then': 197600, 'format': 'currency'},
     {'category': 'Active Users', 'now': 1847, 'then': 1520},
@@ -974,80 +974,127 @@ SB_ROWS = [
     {'category': 'Churn Rate', 'now': 5.8, 'then': 5.1, 'format': 'percent', 'direction': 'downIsGood'},
     {'category': 'NPS Score', 'now': 42, 'then': 42},
 ]
+# Forty rows on one shared axis whose LAST row holds the extreme: a scale taken from the drawn (visible)
+# rows only would place the first rows differently from a scale taken from all rows.
+SCALE_ROWS = [{'category': f'Region {i + 1:02d}', 'now': 100 + (i * 37) % 300, 'then': 100 + (i * 53) % 300} for i in range(39)] \
+    + [{'category': 'Region 40', 'now': 9000, 'then': 150}]
 FIT_JS = """() => {
     const root = document.querySelector('#host .now-vs-then-scroll');
-    const n = root.querySelector('.nvt-fit-notice');
     const svg = root.querySelector('svg.now-vs-then-svg');
     const title = root.querySelector('.now-vs-then-title');
     return {overflowY: getComputedStyle(root).overflowY, rows: root.querySelectorAll('.metric-row').length,
-            notice: n ? n.textContent : null, noticeAria: n ? n.getAttribute('aria-label') : null,
-            noticeTip: n && n.querySelector('title') ? n.querySelector('title').textContent : null,
+            fitNotice: !!root.querySelector('.nvt-fit-notice'),
             titleState: title.dataset.nvtShed === 'true' ? 'shed' : (title.dataset.nvtFit || 'full'),
             titleTip: title.getAttribute('title'), shedTitleTip: svg.querySelector('title.nvt-shed-title') ? svg.querySelector('title.nvt-shed-title').textContent : null,
             viewBox: svg.getAttribute('viewBox')};
 }"""
+ROWS_JS = "() => Array.from(document.querySelectorAll('#host .metric-row')).map(g => g.outerHTML)"
 
 
 def t27(browser):
     import scrollbars  # the permanent gate's measurement, here on a small fast matrix
     title = 'Codex Now vs Then quarterly operating comparison'
-    seen = {'shed rows': 0, 'scaled': 0, 'title line': 0, 'title shed': 0, 'notice fitted': 0}
+    seen = {'rows scroll': 0, 'rows fit': 0, 'scaled': 0, 'not enough space': 0, 'title line': 0, 'title shed': 0, 'notice fitted': 0}
     for mode in MODES:
         for (w, h) in ((300, 200), (320, 180), (90, 60), (200, 150), (480, 120), (640, 360), (360, 520)):
             for pad in (0, 32):
-                objects = {'titleSettings': {'showTitle': True, 'titleText': title}}
-                if pad:
-                    objects['contentPadding'] = {'top': pad, 'right': pad, 'bottom': pad, 'left': pad}
-                extra = {'width': w, 'height': h, 'segment': mode != 'dumbbell'}
-                ctx, page, _ = mount(browser, SB_ROWS, mode, objects=objects, extra=extra)
-                try:
-                    m = page.evaluate(scrollbars.MEASURE)
-                    f = page.evaluate(FIT_JS)
-                    label = f'{mode} {w}x{h} pad {pad}'
-                    check(not m['problems'], f'{label}: {m["problems"][:3]}')
-                    check(f['overflowY'] == 'hidden', f'{label}: root overflow-y {f["overflowY"]}')
-                    shown = f['rows']
-                    if 0 < shown < len(SB_ROWS):
-                        seen['shed rows'] += 1
-                        left_out = [r['category'] for r in SB_ROWS[shown:]]
-                        check(f['notice'] and str(len(left_out)) in f['notice'], f'{label}: {shown} rows drawn, notice {f["notice"]!r}')
-                        for name in left_out:
-                            check(name in (f['noticeAria'] or '') and name in (f['noticeTip'] or ''), f'{label}: shed {name!r} not in notice tooltip/aria {f["noticeTip"]!r}')
-                    if f['viewBox']:
-                        seen['scaled'] += 1
-                    if f['titleState'] == 'line':
-                        seen['title line'] += 1
-                        check(f['titleTip'] == title, f'{label}: one-line title tooltip {f["titleTip"]!r}')
-                    if f['titleState'] == 'shed':
-                        seen['title shed'] += 1
-                        check(f['shedTitleTip'] == title, f'{label}: shed title has no tooltip ({f["shedTitleTip"]!r})')
-                    if mode != 'dumbbell' and page.evaluate("!!document.querySelector('.nvt-data-notice[data-nvt-fit]')"):
-                        seen['notice fitted'] += 1
-                finally:
-                    ctx.close()
-    # Starvation rule with fitted rows (state classes: every row shown -> rows shed -> scaled). Padding yields
-    # when it would move the content to a worse state, and is honoured when the list sheds at any padding.
+                for rows in (SB_ROWS, SB_ROWS[:3]):
+                    objects = {'titleSettings': {'showTitle': True, 'titleText': title}, 'axisSettings': {'showAxisTitles': True, 'xAxisTitle': 'Now vs Then'}}
+                    if pad:
+                        objects['contentPadding'] = {'top': pad, 'right': pad, 'bottom': pad, 'left': pad}
+                    extra = {'width': w, 'height': h, 'segment': mode != 'dumbbell'}
+                    ctx, page, _ = mount(browser, rows, mode, objects=objects, extra=extra)
+                    try:
+                        m = page.evaluate(scrollbars.MEASURE)
+                        f = page.evaluate(FIT_JS)
+                        label = f'{mode} {w}x{h} pad {pad} rows {len(rows)}'
+                        check(not m['problems'], f'{label}: {m["problems"][:3]}')
+                        check(f['overflowY'] == 'auto', f'{label}: root overflow-y {f["overflowY"]} (the certified row scroller is overflow-y auto)')
+                        check(not f['fitNotice'], f'{label}: a "+N more" row notice is drawn')
+                        check(m['notEnough'] or f['rows'] == len(rows), f'{label}: {f["rows"]} of {len(rows)} rows in the DOM')
+                        seen['not enough space' if m['notEnough'] else ('rows scroll' if m['rowScroll'] else 'rows fit')] += 1
+                        if f['viewBox']:
+                            seen['scaled'] += 1
+                        if f['titleState'] == 'line':
+                            seen['title line'] += 1
+                            check(f['titleTip'] == title, f'{label}: one-line title tooltip {f["titleTip"]!r}')
+                        if f['titleState'] == 'shed':
+                            seen['title shed'] += 1
+                            check(f['shedTitleTip'] == title, f'{label}: shed title has no tooltip ({f["shedTitleTip"]!r})')
+                        if mode != 'dumbbell' and page.evaluate("!!document.querySelector('.nvt-data-notice[data-nvt-fit]')"):
+                            seen['notice fitted'] += 1
+                    finally:
+                        ctx.close()
+    # The Desktop 5b case by name (sample report settings, 300x200, 7 rows; 5b is the Dev visual, Tapered):
+    # every row fits, so no scrollbar; the caption is whole or shed. Arrow cannot draw at 300 px (Not enough
+    # space): nothing is gained by yielding chrome there, so the title stays as fitChrome left it (full).
+    for mode in ('tapered', 'arrow'):
+        cfg = scrollbars.sample_config(mode, 300, 200, SB_ROWS)
+        ctx, page, _ = mount(browser, SB_ROWS, mode, objects=cfg['objects'], extra={'width': 300, 'height': 200})
+        try:
+            m = page.evaluate(scrollbars.MEASURE)
+            if mode == 'tapered':
+                check(not m['problems'] and not m['rowScroll'] and m['rows'] == 7 and m['caption'] in ('whole', 'none'),
+                      f'5b {mode} 300x200: rows {m["rows"]} scrollbar {m["rowScroll"]} caption {m["caption"]} problems {m["problems"][:2]}')
+            else:
+                check(not m['problems'] and m['notEnough'] and m['titleState'] == 'full',
+                      f'5b {mode} 300x200: not enough space {m["notEnough"]} title {m["titleState"]} problems {m["problems"][:2]}')
+        finally:
+            ctx.close()
+    # Forty rows in a short box, with REAL scrollbars: every row is in the DOM, the rows scroll, the chrome
+    # is left as it is (the caption stays, below the rows), no horizontal range opens (the scrollbar takes its
+    # width before the width is read), and the scale is the one taken from all rows: each row's markup equals
+    # the same row in a box tall enough for all forty at the same drawing width.
+    real = browser.browser_type.launch(executable_path=render.CHROME, headless=True, args=['--no-sandbox'],
+                                       ignore_default_args=['--hide-scrollbars'])
+    scale = {}
+    try:
+        for mode in MODES:
+            objects = {'titleSettings': {'showTitle': True, 'titleText': title}, 'axisSettings': {'showAxisTitles': True, 'xAxisTitle': 'Now vs Then'}}
+            short_ctx, short, _ = mount(real, SCALE_ROWS, mode, objects=objects, extra={'width': 400, 'height': 200})
+            try:
+                m = short.evaluate(scrollbars.MEASURE)
+                gutter = short.evaluate("() => { const r = document.querySelector('#host .now-vs-then-scroll'); return r.offsetWidth - r.clientWidth; }")
+                a = short.evaluate(ROWS_JS)
+            finally:
+                short_ctx.close()
+            tall_ctx, tall, _ = mount(real, SCALE_ROWS, mode, objects=objects, extra={'width': 400 - gutter, 'height': 6000})
+            try:
+                t = tall.evaluate(scrollbars.MEASURE)
+                b2 = tall.evaluate(ROWS_JS)
+            finally:
+                tall_ctx.close()
+            check(not m['problems'] and m['rowScroll'] and len(a) == 40 and gutter > 0,
+                  f'{mode} 400x200 40 rows: rows {len(a)} scrollbar {m["rowScroll"]} gutter {gutter} problems {m["problems"][:2]}')
+            check(m['caption'] == 'below' and t['caption'] == 'whole', f'{mode} 400x200 40 rows: caption {m["caption"]} (tall {t["caption"]}): chrome yielded while rows scroll')
+            check(len(b2) == 40 and a == b2, f'{mode} 400x200: row markup differs from the {400 - gutter}x6000 render (scale not from all rows): '
+                  f'{[i for i, (x, y) in enumerate(zip(a, b2)) if x != y][:5]}')
+            scale[mode] = (len(a), gutter)
+    finally:
+        real.close()
+    # Starvation rule, scrolling design: padding is honoured when the rows scroll (scrolling is not a worse
+    # state), and yields when it would push one row below the minimum (the scaled state).
     PAD_JS = "() => parseFloat(getComputedStyle(document.querySelector('#host .now-vs-then-scroll')).paddingTop)"
     def probe(rows, w, h, pad):
         objects = {'contentPadding': {'top': pad, 'right': pad, 'bottom': pad, 'left': pad}} if pad else {}
         ctx, page, _ = mount(browser, rows, 'dumbbell', objects=objects, extra={'width': w, 'height': h})
         try:
-            return page.evaluate(FIT_JS)['rows'], page.evaluate(PAD_JS), page.evaluate(
-                "() => document.querySelector('#host svg.now-vs-then-svg').getBoundingClientRect().height")
+            f = page.evaluate(FIT_JS)
+            return f['rows'], page.evaluate(PAD_JS), page.evaluate(
+                "() => document.querySelector('#host svg.now-vs-then-svg').getBoundingClientRect().height"), f['viewBox'], page.evaluate(scrollbars.MEASURE)
         finally:
             ctx.close()
-    few = SB_ROWS[:3]
-    _, _, natural = probe(few, 400, 1000, 0)
-    tight_h = int(natural) + 20  # all 3 rows fit at padding 0, not at 32 (needs natural + 64)
-    r0, p0, _ = probe(few, 400, tight_h, 0)
-    r32, p32, _ = probe(few, 400, tight_h, 32)
-    check(r0 == len(few) and r32 == len(few) and 0 < p32 < 32,
-          f'400x{tight_h}: rows {r0}/{r32} applied padding {p32} (padding must yield to keep every row)')
-    l0, _, _ = probe(SB_ROWS, 400, 240, 0)
-    l32, lp32, _ = probe(SB_ROWS, 400, 240, 32)
-    check(l0 < len(SB_ROWS) and lp32 == 32 and l32 <= l0,
-          f'400x240 long list: rows {l0}/{l32} applied padding {lp32} (shed at any padding: padding must be honoured)')
-    counts = {'yield': (tight_h, r32, p32), 'honour': (l0, l32, lp32)}
+    one = SB_ROWS[:1]
+    _, _, natural, _, _ = probe(one, 400, 1000, 0)
+    tight_h = int(natural) + 20  # one row fits at padding 0, not at 32 (it needs natural + 64)
+    r0, p0, _, vb0, _ = probe(one, 400, tight_h, 0)
+    r32, p32, _, vb32, _ = probe(one, 400, tight_h, 32)
+    check(r0 == 1 and r32 == 1 and vb0 is None and vb32 is None and 0 < p32 < 32,
+          f'400x{tight_h}: rows {r0}/{r32} viewBox {vb0}/{vb32} applied padding {p32} (padding must yield to keep the row unscaled)')
+    l32, lp32, _, _, lm = probe(SB_ROWS, 400, 240, 32)
+    check(l32 == len(SB_ROWS) and lp32 == 32 and lm['rowScroll'] and not lm['problems'],
+          f'400x240 long list: rows {l32} applied padding {lp32} scrollbar {lm["rowScroll"]} (rows scroll: padding must be honoured)')
+    counts = {'yield': (tight_h, r32, p32), 'honour': (l32, lp32)}
     # Setup screen (no fields): the one-line message is wider than a small visual. It must wrap / shrink
     # inside the box, with the full message as tooltip and accessible name; at a roomy size it is unchanged.
     SETUP_JS = """() => { const sc = document.querySelector('#host .now-vs-then-scroll'); const b = sc.getBoundingClientRect();
@@ -1073,7 +1120,32 @@ def t27(browser):
     counts['setup lines'] = setup
     for k, v in seen.items():
         check(v > 0, f'no case exercised {k!r} (test would be vacuous): {seen}')
-    print(f'   fitted cases: {seen}; padding yield (h, rows, applied) {counts["yield"]}; long list honoured (rows@0, rows@32, applied) {counts["honour"]}; setup screen lines {counts["setup lines"]}')
+    print(f'   cases: {seen}; 40 rows scroll with the all-rows scale (rows, gutter px) {scale}; padding yield (h, rows, applied) {counts["yield"]}; '
+          f'scrolling list honoured (rows, applied) {counts["honour"]}; setup screen lines {counts["setup lines"]}')
+
+
+# ── T28 (rule 7): Comet Many Rows: 4000 rows per Comet style, all drawn, inside the T26 budget ──
+def t28(browser):
+    width, _ = render.VIEWPORTS['wide']
+    timings = {}
+    for mode in COMET:
+        config = {'width': width, 'height': 4000 * 90, 'rows': MANY_ROWS, 'objects': MODES[mode], 'strings': STRINGS, 'pageBackground': '#ffffff'}
+        context = browser.new_context(viewport={'width': width, 'height': 560}, device_scale_factor=1, reduced_motion='reduce')
+        page = context.new_page()
+        try:
+            page.set_content(render.DOCTYPE + '<html><head></head><body style="margin:0"></body></html>')
+            page.add_script_tag(path=str(bundle))
+            page.add_script_tag(path=str(render.HERE / 'host.js'))
+            page.evaluate('c => { window.__cfg = c; }', config)
+            ms = page.evaluate('() => { const t = performance.now(); NVT.mountVisual(window.__cfg); return performance.now() - t; }')
+            drawn = page.evaluate("document.querySelectorAll('#host .metric-row').length")
+            check(drawn == 4000, f'{mode}: {drawn} of 4000 rows drawn (the timing would not be of the full list)')
+            check(failed_count(page) == 0, f'{mode}: renderingFailed')
+            timings[mode] = round(ms)
+            check(ms < MANY_ROWS_BUDGET_MS, f'{mode}: 4000 rows took {ms:.0f} ms, budget {MANY_ROWS_BUDGET_MS} ms')
+        finally:
+            context.close()
+    print(f'   4000 comet rows drawn in ms {timings} (budget {MANY_ROWS_BUDGET_MS} ms)')
 
 
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
@@ -1088,7 +1160,8 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T24', 'Fix F arrow headings never overlap', t24),
          ('T25', 'Comet negatives use U+2212, dumbbell keeps the hyphen', t25),
          ('T26', 'Many Rows: 4000 dumbbell rows drawn inside the budget', t26),
-         ('T27', 'no scroll range, nothing half drawn, shed content reachable', t27)]
+         ('T27', 'rows scroll, chrome never does, nothing half drawn, shed chrome reachable', t27),
+         ('T28', 'Many Rows: 4000 rows per Comet style drawn inside the budget', t28)]
 
 
 def main():

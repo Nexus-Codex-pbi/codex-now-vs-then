@@ -56,13 +56,38 @@ MEASURE = r"""() => {
   const host = document.getElementById('host');
   const root = host && host.querySelector('.now-vs-then-scroll');
   const out = [];
-  const chain = [];
-  for (let e = root; e; e = e.parentElement) chain.push(e);
-  for (const e of chain) {
+  const tol = 1;
+  // 1. No horizontal scroll range anywhere; no scroll range at all on any ancestor of the row scroller.
+  for (let e = root; e; e = e.parentElement) {
     const name = e === root ? '.now-vs-then-scroll' : (e.id ? '#' + e.id : e.tagName.toLowerCase());
-    if (e.scrollWidth > e.clientWidth) out.push(`${name} scrollWidth ${e.scrollWidth} > clientWidth ${e.clientWidth}`);
-    if (e.scrollHeight > e.clientHeight) out.push(`${name} scrollHeight ${e.scrollHeight} > clientHeight ${e.clientHeight}`);
+    if (e.scrollWidth > e.clientWidth) out.push(`${name} horizontal scroll range: scrollWidth ${e.scrollWidth} > clientWidth ${e.clientWidth}`);
+    if (e !== root && e.scrollHeight > e.clientHeight) out.push(`${name} ancestor scroll range: scrollHeight ${e.scrollHeight} > clientHeight ${e.clientHeight}`);
   }
+  // 2. The row scroller paints inside the card.
+  const hr = host.getBoundingClientRect(), rr = root.getBoundingClientRect();
+  if (rr.left < hr.left - tol || rr.top < hr.top - tol || rr.right > hr.right + tol || rr.bottom > hr.bottom + tol)
+    out.push(`row scroller paints outside the card: [${rr.left},${rr.top},${rr.right},${rr.bottom}] vs [${hr.left},${hr.top},${hr.right},${hr.bottom}]`);
+  // 3. The viewport (the scroller's client box) at rest.
+  const box = { l: rr.left + root.clientLeft, t: rr.top + root.clientTop };
+  box.r = box.l + root.clientWidth; box.b = box.t + root.clientHeight;
+  const rows = Array.from(root.querySelectorAll('.metric-row'));
+  let rowsBottom = -Infinity;
+  for (const g of rows) rowsBottom = Math.max(rowsBottom, g.getBoundingClientRect().bottom);
+  // How far the rows reach past the viewport bottom at rest (scrollTop 0). Rows only: the title, the
+  // notices and the x axis caption are chrome; the tick row is part of the plot and sits under the rows.
+  const rowExcess = rows.length ? rowsBottom - box.b : -Infinity;
+  const vRange = root.scrollHeight > root.clientHeight;
+  const sy = getComputedStyle(root).overflowY;
+  if (root.scrollTop !== 0) out.push(`not at rest: scrollTop ${root.scrollTop}`);
+  let rowScroll = false;
+  if (rowExcess > tol) {
+    // Rows really exceed the room: they must be reachable by a real vertical scroller.
+    if (!vRange || !/(auto|scroll)/.test(sy)) out.push(`rows unreachable: rows end ${rowExcess.toFixed(1)}px below the viewport, overflow-y ${sy}, scroll range ${vRange}`);
+    else rowScroll = true;
+  } else if (vRange) {
+    out.push(`chrome-caused scroll range: scrollHeight ${root.scrollHeight} > clientHeight ${root.clientHeight} while every row fits (rows end ${(-rowExcess).toFixed(1)}px above the viewport bottom)`);
+  }
+  // 4. Gutters: only the row scroller may paint one, and only while the rows scroll.
   let maxGutter = 0;
   for (const e of [host, ...host.querySelectorAll('*')]) {
     if (!(e instanceof HTMLElement)) continue;
@@ -72,44 +97,71 @@ MEASURE = r"""() => {
     const g = Math.max(e.offsetWidth - e.clientWidth - bx, e.offsetHeight - e.clientHeight - by);
     if (g > 0.5 && /(auto|scroll)/.test(s.overflow + s.overflowX + s.overflowY)) {
       maxGutter = Math.max(maxGutter, g);
-      out.push(`${e.className || e.tagName} paints a ${g}px scrollbar gutter`);
+      if (!(e === root && rowScroll)) out.push(`${e.className || e.tagName} paints a ${g}px scrollbar gutter with nothing to scroll`);
     }
   }
-  // Half drawn: anything painted must sit inside the root's client box.
-  const r = root.getBoundingClientRect();
-  const box = { l: r.left + root.clientLeft, t: r.top + root.clientTop };
-  box.r = box.l + root.clientWidth; box.b = box.t + root.clientHeight;
-  const tol = 1;
-  const inside = (el, name) => {
+  // 5. Half drawn at rest. Anything painted that crosses a viewport edge is half drawn, except a row
+  //    (or a text inside a row) cut by the BOTTOM edge of a scroller whose rows scroll. Something wholly
+  //    below the viewport is reachable by scrolling (only possible while rows scroll; otherwise 3 fails).
+  const check = (el, name, inRow) => {
     const b = el.getBoundingClientRect();
     if (b.width === 0 && b.height === 0) return;
-    if (b.left < box.l - tol || b.top < box.t - tol || b.right > box.r + tol || b.bottom > box.b + tol)
-      out.push(`${name} half drawn: [${b.left.toFixed(1)},${b.top.toFixed(1)},${b.right.toFixed(1)},${b.bottom.toFixed(1)}] outside [${box.l},${box.t},${box.r},${box.b}]`);
+    const horiz = b.left < box.l - tol || b.right > box.r + tol;
+    const bottomCut = b.top < box.b - tol && b.bottom > box.b + tol;
+    const topCut = b.top < box.t - tol && b.bottom > box.t + tol;
+    if (horiz || topCut || (bottomCut && !(inRow && rowScroll)))
+      out.push(`${name} half drawn: [${b.left.toFixed(1)},${b.top.toFixed(1)},${b.right.toFixed(1)},${b.bottom.toFixed(1)}] crosses [${box.l},${box.t},${box.r},${box.b}]`);
   };
   const title = root.querySelector('.now-vs-then-title');
   const titleShown = !!title && getComputedStyle(title).display !== 'none' && title.dataset.nvtShed !== 'true';
-  if (titleShown) inside(title, 'title');
-  for (const n of root.querySelectorAll('.nvt-range-notice, .nvt-data-notice, .nvt-fit-notice')) inside(n, n.className);
+  if (titleShown) check(title, 'title', false);
+  for (const n of root.querySelectorAll('.nvt-range-notice, .nvt-data-notice')) if (n.dataset.nvtShed !== 'true') check(n, n.className, false);
   const svg = root.querySelector('svg.now-vs-then-svg');
+  let caption = 'none';
   if (svg) {
-    inside(svg, 'svg');
+    const sb = svg.getBoundingClientRect();
+    if (sb.left < box.l - tol || sb.right > box.r + tol) out.push(`svg wider than the viewport: [${sb.left},${sb.right}] vs [${box.l},${box.r}]`);
     for (const t of svg.querySelectorAll('text')) {
       if (getComputedStyle(t).visibility === 'hidden') continue;
-      inside(t, 'text "' + (t.textContent || '').slice(0, 24) + '"');
+      check(t, 'text "' + (t.textContent || '').slice(0, 24) + '"', !!t.closest('.metric-row'));
     }
+    const cap = svg.querySelector('.x-axis-title');
+    if (cap) { const b = cap.getBoundingClientRect(); caption = b.bottom <= box.b + tol ? 'whole' : 'below'; }
   }
   const notEnough = !!svg && Array.from(svg.querySelectorAll('title')).some(t => /Not enough space/.test(t.textContent));
-  return {problems: out, compat: document.compatMode, maxGutter, notEnough,
+  return {problems: out, compat: document.compatMode, maxGutter, notEnough, rows: rows.length, rowScroll, caption,
+          rowExcess: Number.isFinite(rowExcess) ? rowExcess : null,
           titleState: !title || getComputedStyle(title).display === 'none' ? 'off' : (title.dataset.nvtShed === 'true' ? 'shed' : (title.dataset.nvtFit || 'full')),
           scale: svg ? (svg.getAttribute('viewBox') ? 'scaled' : 'native') : 'none'};
 }"""
 
-PLANT_WIDE = r"""() => { const root = document.querySelector('#host .now-vs-then-scroll'); root.style.overflow = 'auto';
+# Planted controls (each must be reported, on a render that is clean before the plant).
+# (a) chrome-caused overflow of a few px: the title grows until the content is 4 px taller than the box.
+PLANT_CHROME = r"""() => { const root = document.querySelector('#host .now-vs-then-scroll');
+  const d = document.createElement('div'); d.className = 'nvt-data-notice'; d.textContent = 'notice';
+  const top = root.getBoundingClientRect().top + root.clientTop;
+  const used = Math.max(...Array.from(root.children).filter(c => getComputedStyle(c).position !== 'absolute').map(c => c.getBoundingClientRect().bottom)) - top;
+  d.style.height = Math.max(0, root.clientHeight - used + 4) + 'px'; d.style.overflow = 'hidden'; root.appendChild(d); }"""
+# (b) over-wide.
+PLANT_WIDE = r"""() => { const root = document.querySelector('#host .now-vs-then-scroll');
   const d = document.createElement('div'); d.style.width = '3000px'; d.style.height = '1px'; root.appendChild(d); }"""
-PLANT_TALL = r"""() => { const root = document.querySelector('#host .now-vs-then-scroll'); root.style.overflow = 'auto';
-  const d = document.createElement('div'); d.style.width = '1px'; d.style.height = '3000px'; root.appendChild(d); }"""
-PLANT_HALF = r"""() => { const t = document.querySelector('#host svg.now-vs-then-svg text');
-  t.setAttribute('y', String(Number(document.querySelector('#host .now-vs-then-scroll').clientHeight) + 400)); }"""
+# (c) the scrollbar suppressed while rows exceed the room (rows unreachable).
+PLANT_SUPPRESS = r"""() => { document.querySelector('#host .now-vs-then-scroll').style.overflowY = 'hidden'; }"""
+# (d) rows hidden behind a "+N more" line: the last rows leave the DOM and the svg shrinks to fit.
+PLANT_SHED = r"""() => { const root = document.querySelector('#host .now-vs-then-scroll'); const svg = root.querySelector('svg.now-vs-then-svg');
+  const rows = Array.from(svg.querySelectorAll('.metric-row')); const keep = 3;
+  rows.slice(keep).forEach(r => r.remove());
+  for (const t of svg.querySelectorAll('.x-axis-title, .axis-tick-label')) t.remove();
+  const b = rows[keep - 1].getBoundingClientRect(), s = svg.getBoundingClientRect();
+  svg.setAttribute('height', String(Math.ceil(b.bottom - s.top) + 18));
+  const n = document.createElementNS('http://www.w3.org/2000/svg', 'text'); n.setAttribute('x', '16'); n.setAttribute('y', String(Math.ceil(b.bottom - s.top) + 12));
+  n.setAttribute('font-size', '11px'); n.textContent = '+' + (rows.length - keep) + ' more'; svg.appendChild(n); }"""
+# (e) a half-drawn caption: the x axis caption moved so the viewport's bottom edge cuts it (the svg clips it
+#     there too, and no scroll range opens: only the half-drawn check can see it).
+PLANT_HALF = r"""() => { const root = document.querySelector('#host .now-vs-then-scroll'); const svg = root.querySelector('svg.now-vs-then-svg');
+  const t = svg.querySelector('.x-axis-title'); const rb = root.getBoundingClientRect(); const sb = svg.getBoundingClientRect();
+  t.setAttribute('y', String(rb.top + root.clientTop + root.clientHeight - sb.top + 3)); }"""
+
 
 
 def launch(pw, hide):
@@ -132,14 +184,40 @@ def make_page(browser, quirks, bundle):
     return ctx, page, errors
 
 
-def config(view, W, H, pad, title):
-    objects = {'titleSettings': {'showTitle': title, 'titleText': TITLE if title else ''}}
+# Forty rows: more than any small box holds, so the rows must scroll (and every one stay in the DOM).
+ROWS40 = [dict(ROWS[i % len(ROWS)], category=f"{ROWS[i % len(ROWS)]['category']} {i + 1}") for i in range(40)]
+CHARTS = ('dumbbell', 'tapered', 'arrow', 'trail')
+
+
+# The Desktop sample report's settings (NowVsThen_devtest.pbix, both visuals), as in 5b.
+SAMPLE = {
+    'titleSettings': {'showTitle': True, 'titleText': 'CODEX NOW VS THEN', 'titleAlign': 'center'},
+    'axisSettings': {'axisMode': 'perCategory', 'showAxisTitles': True, 'xAxisTitle': 'Now vs Then', 'perCategoryPadding': 21},
+    'labelSettings': {'endpointLabelBold': True},
+    'comparisonSettings': {'connectorWidth': 3, 'showVarianceBadge': True},
+    'styleSettings': {'rowSpacing': 0, 'trackHeight': 6},
+    'cardSignature': {'style': 'flatBar'},
+    'visualBorder': {'show': True},
+}
+
+
+def sample_config(view, W, H, rows):
+    objects = json.loads(json.dumps(SAMPLE))
+    if view in ('tapered', 'arrow', 'trail'):
+        objects['comparisonSettings'].update({'markStyle': 'comet', 'cometStyle': view})
+    return {'width': W, 'height': H, 'rows': rows, 'objects': objects, 'pageBackground': '#ffffff', 'strings': STRINGS}
+
+
+def config(view, W, H, pad, title, rows=None):
+    # The x axis caption ("Now vs Then", as in the sample) and the default shared-axis tick row are on.
+    objects = {'titleSettings': {'showTitle': title, 'titleText': TITLE if title else ''},
+               'axisSettings': {'showAxisTitles': True, 'xAxisTitle': 'Now vs Then'}}
     if pad:
         objects['contentPadding'] = {'top': pad, 'right': pad, 'bottom': pad, 'left': pad}
     if view in ('tapered', 'arrow', 'trail'):
         objects['comparisonSettings'] = {'markStyle': 'comet', 'cometStyle': view}
-    rows = [] if view == 'setup' else ROWS
-    return {'width': W, 'height': H, 'rows': rows, 'objects': objects, 'pageBackground': '#ffffff', 'strings': STRINGS}
+    data = [] if view == 'setup' else (rows if rows is not None else ROWS)
+    return {'width': W, 'height': H, 'rows': data, 'objects': objects, 'pageBackground': '#ffffff', 'strings': STRINGS}
 
 
 def render(page, cfg, mounted):
@@ -152,33 +230,77 @@ def render(page, cfg, mounted):
     m = page.evaluate(MEASURE)
     if failed:
         m['problems'].append(f'renderingFailed x{failed}')
+    # Every data row is in the DOM (none hidden behind a "+N more"), unless the chart could not draw at all.
+    want = len(cfg['rows'])
+    if want and not m['notEnough'] and m['rows'] != want:
+        m['problems'].append(f'rows in the DOM {m["rows"]} != data rows {want}')
     return m
 
 
 def controls(pw, bundle):
+    """Each plant must be reported on a render that is clean before it is planted."""
     ok_all = True
+    b = launch(pw, False)
+    plans = [
+        ('a chrome-caused overflow of 4 px', config('tapered', 640, 360, 0, True), PLANT_CHROME, 'chrome-caused scroll range'),
+        ('b over-wide', config('tapered', 640, 360, 0, False), PLANT_WIDE, 'horizontal scroll range'),
+        ('c scrollbar suppressed while rows exceed', config('arrow', 640, 360, 0, False, ROWS40), PLANT_SUPPRESS, 'rows unreachable'),
+        ('d rows hidden behind "+N more"', config('trail', 640, 360, 0, False, ROWS40), PLANT_SHED, 'rows in the DOM'),
+        ('e caption half drawn', config('tapered', 640, 360, 0, False), PLANT_HALF, 'half drawn'),
+    ]
+    for name, cfg, plant, expect in plans:
+        ctx, page, _ = make_page(b, False, bundle)
+        clean = render(page, cfg, False)
+        page.evaluate(plant)
+        planted = page.evaluate(MEASURE)
+        want = len(cfg['rows'])
+        if want and planted['rows'] != want:
+            planted['problems'].append(f'rows in the DOM {planted["rows"]} != data rows {want}')
+        ok = (not clean['problems']) and any(expect in p for p in planted['problems'])
+        ok_all = ok_all and ok
+        print(f"CONTROL {'PASS' if ok else 'FAIL'} ({name}): unplanted {len(clean['problems'])} problems {clean['problems'][:1]}; "
+              f"planted -> {[p for p in planted['problems'] if expect in p][:1] or planted['problems'][:2]}", flush=True)
+        ctx.close()
+    b.close()
+    # Why the flag matters: under Playwright's default --hide-scrollbars a real row scroller paints no gutter.
     for hide in (False, True):
         b = launch(pw, hide)
-        for name, plant in (('over-wide', PLANT_WIDE), ('over-tall', PLANT_TALL)):
-            ctx, page, _ = make_page(b, False, bundle)
-            clean = render(page, config('dumbbell', 640, 360, 0, False), False)
-            page.evaluate(plant)
-            planted = page.evaluate(MEASURE)
-            ok = (not clean['problems']) and bool(planted['problems']) and ((planted['maxGutter'] > 0) != hide)
-            ok_all = ok_all and ok
-            print(f"CONTROL {'PASS' if ok else 'FAIL'} {name} hide-scrollbars={hide}: unplanted {len(clean['problems'])} problems; "
-                  f"planted {len(planted['problems'])} problems, painted gutter {planted['maxGutter']}px: {planted['problems'][:2]}", flush=True)
-            ctx.close()
-        if not hide:
-            ctx, page, _ = make_page(b, False, bundle)
-            clean = render(page, config('tapered', 640, 360, 0, False), False)
-            page.evaluate(PLANT_HALF)
-            planted = page.evaluate(MEASURE)
-            ok = (not clean['problems']) and any('half drawn' in p for p in planted['problems'])
-            ok_all = ok_all and ok
-            print(f"CONTROL {'PASS' if ok else 'FAIL'} half-drawn: unplanted {len(clean['problems'])} problems; planted {planted['problems'][:1]}", flush=True)
-            ctx.close()
+        ctx, page, _ = make_page(b, False, bundle)
+        m = render(page, config('dumbbell', 640, 360, 0, False, ROWS40), False)
+        ok = m['rowScroll'] and ((m['maxGutter'] > 0) != hide)
+        ok_all = ok_all and ok
+        print(f"CONTROL {'PASS' if ok else 'FAIL'} (gutter, hide-scrollbars={hide}): 40 rows scroll={m['rowScroll']}, painted gutter {m['maxGutter']}px", flush=True)
+        ctx.close()
         b.close()
+    return ok_all
+
+
+def named_cases(pw, bundle):
+    """The Desktop cases by name, with the sample report's settings (5b is the Dev visual, Comet Tapered).
+    Gate (must hold): no problem from MEASURE (so a scrollbar only when the rows themselves exceed the
+    room, never for chrome; nothing half drawn; no horizontal or ancestor range) and every data row in the
+    DOM unless the chart shows Not enough space. The brief's predictions are printed separately as
+    HELD/FALSIFIED and never relaxed: 7 rows -> no scrollbar, caption whole or shed; 40 rows -> a row
+    scrollbar with all 40 rows in the DOM."""
+    ok_all = True
+    b = launch(pw, False)
+    for quirks in (False, True):
+        for view in CHARTS:
+            for rows, label in ((ROWS, '7 rows'), (ROWS40, '40 rows')):
+                ctx, page, errors = make_page(b, quirks, bundle)
+                m = render(page, sample_config(view, 300, 200, rows), False)
+                ok = not m['problems'] and not errors and (m['notEnough'] or m['rows'] == len(rows))
+                if rows is ROWS:
+                    held = not m['rowScroll'] and m['caption'] in ('whole', 'none') and m['rows'] == 7
+                else:
+                    held = m['rowScroll'] and m['rows'] == 40
+                ok_all = ok_all and ok
+                excess = 'n/a' if m['rowExcess'] is None else f"{m['rowExcess']:.1f}px"
+                print(f"NAMED {'PASS' if ok else 'FAIL'} prediction {'HELD' if held else 'FALSIFIED'} {m['compat']} {view} 300x200 {label}: "
+                      f"rows in DOM {m['rows']}, not-enough-space {m['notEnough']}, row scrollbar {m['rowScroll']}, rows past the viewport {excess}, "
+                      f"caption {m['caption']}, title {m['titleState']}, problems {m['problems'][:2]}", flush=True)
+                ctx.close()
+    b.close()
     return ok_all
 
 
@@ -195,6 +317,7 @@ def main():
     reached, scaled = Counter(), Counter()
     with sync_playwright() as pw:
         controls_ok = controls(pw, bundle)
+        named_ok = named_cases(pw, bundle)
         b = launch(pw, False)
         for quirks in (False, True):
             for view in VIEWS:
@@ -202,21 +325,26 @@ def main():
                 ctx, page, errors = make_page(b, quirks, bundle)
                 mode = page.evaluate('document.compatMode')
                 mounted = False
-                for (W, H) in SIZES:
-                    for pad in PADS:
-                        for title in (False, True):
-                            m = render(page, config(view, W, H, pad, title), mounted)
-                            mounted = True
-                            total += 1
-                            if m['notEnough']:
-                                reached[view] += 1
-                            if m['scale'] == 'scaled':
-                                scaled[view] += 1
-                            records.append({'mode': mode, 'view': view, 'size': f'{W}x{H}', 'pad': pad, 'title': title,
-                                            'problems': m['problems'], 'titleState': m['titleState'], 'scale': m['scale'], 'notEnough': m['notEnough']})
-                            if m['problems']:
-                                bad += 1
-                                fails.append(f"{mode} {view} {W}x{H} pad {pad} title {title}: {m['problems'][:3]}")
+                rowsets = [('7', ROWS)] + ([('40', ROWS40)] if view != 'setup' else [])
+                for rkey, rows in rowsets:
+                    for (W, H) in SIZES:
+                        for pad in PADS:
+                            for title in (False, True):
+                                if rkey == '40' and pad == 16:
+                                    continue
+                                m = render(page, config(view, W, H, pad, title, rows), mounted)
+                                mounted = True
+                                total += 1
+                                if m['notEnough']:
+                                    reached[view] += 1
+                                if m['scale'] == 'scaled':
+                                    scaled[view] += 1
+                                records.append({'mode': mode, 'view': view, 'rows': rkey, 'size': f'{W}x{H}', 'pad': pad, 'title': title,
+                                                'problems': m['problems'], 'titleState': m['titleState'], 'scale': m['scale'],
+                                                'notEnough': m['notEnough'], 'rowScroll': m['rowScroll'], 'caption': m['caption']})
+                                if m['problems']:
+                                    bad += 1
+                                    fails.append(f"{mode} {view} {W}x{H} rows {rkey} pad {pad} title {title}: {m['problems'][:3]}")
                 print(f'MODE {mode} VIEW {view}: page errors {len(errors)} {errors[:1]}', flush=True)
                 if errors:
                     bad += 1
@@ -233,17 +361,22 @@ def main():
     print('FAILING SIZES', sorted({f.split()[2] for f in fails if 'x' in f.split()[2]}, key=lambda s: tuple(map(int, s.split('x')))))
     # Below its minimum a chart draws at the minimum and scales down; Not enough space is what is left when
     # even that cannot draw (the setup screen never shows it). Coverage: the gate must see the Not-enough
-    # screen (dumbbell and at least one comet style) and every chart view must reach one of the two
-    # below-minimum outcomes, so neither path goes unmeasured.
-    charts = ('dumbbell', 'tapered', 'arrow', 'trail')
-    coverage_ok = reached['dumbbell'] > 0 and any(reached[v] > 0 for v in charts[1:]) \
-        and all(reached[v] + scaled[v] > 0 for v in charts)
+    # screen (dumbbell and at least one comet style), every chart view must reach one of the two
+    # below-minimum outcomes, and both row-scrolling and non-scrolling renders must occur in every chart view.
+    coverage_ok = reached['dumbbell'] > 0 and any(reached[v] > 0 for v in CHARTS[1:]) \
+        and all(reached[v] + scaled[v] > 0 for v in CHARTS) \
+        and all(any(r['view'] == v and r['rowScroll'] for r in records) and any(r['view'] == v and not r['rowScroll'] for r in records) for v in CHARTS)
     print('NOT-ENOUGH-SPACE renders per view', dict(reached), 'SCALED renders per view', dict(scaled),
           'coverage', 'PASS' if coverage_ok else 'FAIL')
-    print('TITLE STATES', dict(Counter(r['titleState'] for r in records)), 'SCALE', dict(Counter(r['scale'] for r in records)))
-    print(f'SCROLLBARS {total - bad}/{total} renders produce no scroll range, no scrollbar and nothing half drawn, {bad} failing; '
-          f'controls {"PASS" if controls_ok else "FAIL"}')
-    code = 0 if controls_ok and coverage_ok and bad == 0 and total > 0 else 1
+    print('TITLE STATES', dict(Counter(r['titleState'] for r in records)), 'SCALE', dict(Counter(r['scale'] for r in records)),
+          'CAPTION', dict(Counter(r['caption'] for r in records)))
+    with_sb = sum(1 for r in records if r['rowScroll'] and not r['problems'])
+    without_sb = sum(1 for r in records if not r['rowScroll'] and not r['problems'])
+    print(f'GATE TOTALS {total} renders: {with_sb} clean with a row scrollbar, {without_sb} clean without, {bad} failing')
+    print(f'SCROLLBARS {total - bad}/{total} renders: rows scroll only when they exceed the room, chrome never scrolls, '
+          f'no horizontal or ancestor range, nothing half drawn; {bad} failing; controls {"PASS" if controls_ok else "FAIL"}; '
+          f'named cases {"PASS" if named_ok else "FAIL"}')
+    code = 0 if controls_ok and named_ok and coverage_ok and bad == 0 and total > 0 else 1
     print(f'RESULT scrollbars exit={code}', flush=True)
     sys.exit(code)
 

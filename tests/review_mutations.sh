@@ -38,17 +38,38 @@ mut i0-dumbbell-per-node-fit-restored $V T26 'const fittedCategory = categoryFit
             if (fittedCategory !== null) {' 'const fittedCategory = categoryFit.get(String(row.category));
             this.fitCategoryLabel(categoryLabel.node(), categoryWidth - 8);
             if (false) {'
-# Desktop round 1, item 2: no scrollbar, nothing half drawn, shed content reachable.
-mut i2-rows-not-fitted $V T27 'if (overflows || (result.drawn' 'if (false && (result.drawn'
+# Desktop round 1, item 2, where round 2 keeps the behaviour: title / notice / setup fitting, shed chrome
+# reachable, scale-down below the minimum, padding capped at the box.
 mut i2-title-not-fitted $V T27 'fit(this.titleEl, 0.4, 0.5);' 'void 0;'
 mut i2-notice-height-ignored $V T27 'notices += flow(n);' 'notices += 0;'
-mut i2-no-viewbox-scale $V T27 'this.svg.attr("viewBox", `0 0 ${virtualW} ${virtualH}`)' 'this.svg'
-mut i2-shed-rows-unnamed $V T27 'this.appendFitNotice(rows.slice(k), h + 12, drawWidth);' 'void 0;'
-mut i2-scrollbar-backstop-removed $V T27 '.style("overflow-y", "hidden")' '.style("overflow-y", "auto")'
-mut i2-padding-does-not-yield-to-rows $V T27 'level: result.level + fitLevel' 'level: result.level'
-mut i2-padding-yields-per-shed-row $V T27 'fitLevel = FIT_SHED;' 'fitLevel = FIT_SHED + Math.min(rows.length - k, 999) * 100;'
+mut i2-no-viewbox-scale $V T27 'this.svg.attr("viewBox", `0 0 ${virtualW} ${contentH}`)' 'this.svg'
 mut i2-padding-larger-than-box $V T27 'if (sx === 1 && sy === 1) return p;' 'return p;'
 mut i2-setup-message-not-fitted $V T27 'this.fitEmptyMessage(width, height);' 'void this.fitEmptyMessage;'
 mut i2-shed-chrome-left-in-place $V T27 'el.style.top = "0";' 'void 0;'
 mut i2-shed-title-no-tooltip $V T27 'this.appendShedTitle();' 'void 0;'
+# Retired with "+N more" row shedding, which Desktop round 2 reverses (owner, 2026-11-19): i2-rows-not-fitted,
+# i2-shed-rows-unnamed, i2-scrollbar-backstop-removed, i2-padding-yields-per-shed-row. Re-aimed:
+# i2-padding-does-not-yield-to-rows is d2-padding-does-not-yield-to-scale (rows scrolling is not a fit state).
+# Desktop round 2. Rule 1: rows scroll, chrome never causes scrolling.
+mut d2-chrome-never-yields $V T27 'const yielded = this.yieldChrome(' 'const yielded = false && this.yieldChrome('
+mut d2-caption-not-shed $V T27 'this.captionShed = level >= 1;' 'this.captionShed = false;'
+mut d2-chrome-yields-while-rows-scroll $V T27 '            setShed(0);
+            return false;' '            return false;'
+mut d2-not-enough-keeps-fitted-chrome $V T27 'if (!result.drawn && (yielded || fitted)) {' 'if (false) {'
+mut d2-padding-does-not-yield-to-scale $V T27 'level: result.level + fitLevel' 'level: result.level'
+# Rule 2: every row is drawn and the scale comes from all rows; the certified row scroller stays.
+mut d2-root-overflow-hidden $V T27 '.style("overflow-y", "auto")' '.style("overflow-y", "hidden")'
+mut d2-rows-and-scale-cut-to-the-room $V T27 'if (scale === 1) {
+                    result = draw(rows, drawWidth);' 'if (scale === 1) {
+                    result = draw(rows.slice(0, Math.max(1, Math.floor(rows.length * free / contentH))), drawWidth);'
+# Rule 3: no horizontal range (the scrollbar takes its width before the width is read); inside the card.
+mut d2-width-read-before-height $V T27 '                this.svg.attr("height", contentH * scale);
+                const drawWidth = Math.max(0, sc.clientWidth - p.left - p.right);' '                const drawWidth = Math.max(0, sc.clientWidth - p.left - p.right);
+                this.svg.attr("height", contentH * scale);'
+mut d2-scroller-outside-card $V T27 '.style("height", "100%")' '.style("height", "calc(100% + 12px)")'
+# Rule 7: Comet many rows in linear time (T28), with the fitted output unchanged (T18/T19/T22/T27).
+mut d7-trail-per-node-fit-restored $C T28 'const { thenText, nowText, change, showPair } = lines[idx];' 'const { thenText, nowText, change, showPair } = lines[idx]; ctx.fitLabel(ctx.svg.append("text").text(row.category).node() as SVGTextElement, 40 + idx % 7);'
+mut d7-one-fit-batch-per-label $C T28 'return ctx.fitTexts(ctx.rows.map(row => row.category), widths, ctx.cat);' 'return ctx.rows.map((row, i) => ctx.fitTexts([row.category], [widths[i]], ctx.cat)[0]);'
+mut d7-batched-fit-off-by-one $V T18,T19,T22,T27 'if (stepWidths[k] <= widths[job.i]) job.lo = mid;' 'if (stepWidths[k] < widths[job.i] - 1) job.lo = mid;'
+mut d7-prefetch-ignored $V T28 'if (missing.length === 0) return;' 'return;'
 mut_summary review
