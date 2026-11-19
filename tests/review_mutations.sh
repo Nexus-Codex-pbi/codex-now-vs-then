@@ -6,24 +6,11 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"; cd "$REPO"
 export NVT_OUT="${NVT_OUT:-/tmp/nvt-comet-harness}"
-[ -z "$(git status --porcelain -- src)" ] || { echo "REFUSE: src is not clean"; exit 2; }
-fail=0
+. "$HERE/mutlib.sh"
+mut_refuse_dirty
 mut() {
-  local name="$1" file="$2" only="$3" anchor="$4" repl="$5"
-  [ -n "${MUT_FILTER:-}" ] && [[ "$name" != *"$MUT_FILTER"* ]] && return
-  python3 - "$file" "$anchor" "$repl" <<'PY' || { echo "MUTATION $name: anchor did not match exactly once"; fail=1; return; }
-import sys
-p, a, r = sys.argv[1:4]
-s = open(p).read()
-assert s.count(a) == 1, s.count(a)
-open(p, 'w').write(s.replace(a, r))
-PY
-  node "$HERE/build.cjs" > /dev/null 2>&1
-  out=$(NVT_ONLY="$only" python3 "$HERE/comet_tests.py" "$NVT_OUT/review-mutation-run.json" 2>&1)
-  git checkout -- "$file"
-  echo "== MUTATION $name"
-  echo "$out" | grep -E '^FAIL|passed,' | cut -c1-260
-  echo "$out" | grep -q '^FAIL' || { echo "MUTATION $name: THE TESTS DID NOT NOTICE"; fail=1; }
+  [ -n "${MUT_FILTER:-}" ] && [[ "$1" != *"$MUT_FILTER"* ]] && return
+  mutrun "$1" "$2" comet_tests.py "$3" "$4" "$5" "$NVT_OUT/review-mutation-run.json"
 }
 V=src/visual.ts; C=src/cometStyles.ts
 # R1
@@ -45,6 +32,22 @@ mut r3-constant-drifts-from-capabilities $C T17 'export const CATEGORY_CAP = 300
 mut r3-notice-in-dumbbell-too $V T17 'if (cometIncomplete) this.appendDataNotice();' 'if (cometIncomplete || !!dataView?.metadata?.segment) this.appendDataNotice();'
 # R5
 mut r5-change-text-not-fitted $C T18,T19 'if (change && avail - rightW - nameGap < nameMin) {' 'if (false) {'
-node "$HERE/build.cjs" > /dev/null 2>&1
-[ -z "$(git status --porcelain -- src)" ] && echo "src clean after mutations" || { echo "SRC DIRTY"; fail=1; }
-exit $fail
+# Desktop round 1, item 0 (fix/many-rows merged): the 30000 reduction and the batched measurement.
+mut i0-data-reduction-back-to-1000 capabilities.json T17 '"count": 30000' '"count": 1000'
+mut i0-dumbbell-per-node-fit-restored $V T26 'const fittedCategory = categoryFit.get(String(row.category));
+            if (fittedCategory !== null) {' 'const fittedCategory = categoryFit.get(String(row.category));
+            this.fitCategoryLabel(categoryLabel.node(), categoryWidth - 8);
+            if (false) {'
+# Desktop round 1, item 2: no scrollbar, nothing half drawn, shed content reachable.
+mut i2-rows-not-fitted $V T27 'if (overflows || (result.drawn' 'if (false && (result.drawn'
+mut i2-title-not-fitted $V T27 'fit(this.titleEl, 0.4, 0.5);' 'void 0;'
+mut i2-notice-height-ignored $V T27 'notices += flow(n);' 'notices += 0;'
+mut i2-no-viewbox-scale $V T27 'this.svg.attr("viewBox", `0 0 ${virtualW} ${virtualH}`)' 'this.svg'
+mut i2-shed-rows-unnamed $V T27 'this.appendFitNotice(rows.slice(k), h + 12, drawWidth);' 'void 0;'
+mut i2-scrollbar-backstop-removed $V T27 '.style("overflow-y", "hidden")' '.style("overflow-y", "auto")'
+mut i2-padding-does-not-yield-to-rows $V T27 'level: result.level + fitLevel' 'level: result.level'
+mut i2-padding-yields-per-shed-row $V T27 'fitLevel = FIT_SHED;' 'fitLevel = FIT_SHED + Math.min(rows.length - k, 999) * 100;'
+mut i2-padding-larger-than-box $V T27 'if (sx === 1 && sy === 1) return p;' 'return p;'
+mut i2-shed-chrome-left-in-place $V T27 'el.style.top = "0";' 'void 0;'
+mut i2-shed-title-no-tooltip $V T27 'this.appendShedTitle();' 'void 0;'
+mut_summary review

@@ -6,27 +6,14 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"; cd "$REPO"
 export NVT_OUT="${NVT_OUT:-/tmp/nvt-comet-harness}"
-[ -z "$(git status --porcelain -- src)" ] || { echo "REFUSE: src is not clean"; exit 2; }
+. "$HERE/mutlib.sh"
+mut_refuse_dirty
 ONLY=" $* "
-fail=0
 V=src/visual.ts
 S=src/settings.ts
 mut() {
-  local name="$1" cases="$2" file="$3" anchor="$4" repl="$5"
-  [ "$ONLY" = "  " ] || [[ "$ONLY" == *" ${name%%-*} "* ]] || return 0
-  python3 - "$file" "$anchor" "$repl" <<'PY' || { echo "MUTATION $name: anchor did not match exactly once"; fail=1; return; }
-import sys
-p, a, r = sys.argv[1:4]
-s = open(p).read()
-assert s.count(a) == 1, s.count(a)
-open(p, 'w').write(s.replace(a, r))
-PY
-  node "$HERE/build.cjs" > /dev/null 2>&1
-  out=$(NVT_ONLY="$cases" python3 "$HERE/keep_bg_tests.py" "$NVT_OUT/keep-bg-mutation.json" 2>&1)
-  git checkout -- "$file"
-  echo "== MUTATION $name ($cases)"
-  echo "$out" | grep -E '^FAIL|passed,' | cut -c1-220
-  echo "$out" | grep -q '^FAIL' || { echo "MUTATION $name: THE TESTS DID NOT NOTICE"; fail=1; }
+  [ "$ONLY" = "  " ] || [[ "$ONLY" == *" ${1%%-*} "* ]] || return 0
+  mutrun "$1" "$3" keep_bg_tests.py "$2" "$4" "$5" "$NVT_OUT/keep-bg-mutation.json"
 }
 # A: Keep report colours
 mut MA1-keep-ignored K01,K02 $V 'if (!isDefault && codex.mode !== "auto" && this.formattingSettings.codexTheme.keepsReportColours()) return userHex;' 'void 0;'
@@ -86,6 +73,4 @@ mut MK3-track-keep-takes-sentinel K04,K03 $V '                ? (keepColours && 
                 : (userHex === sentinelHex ? modeTokenHex : userHex);
 
         // Direction law:'
-node "$HERE/build.cjs" > /dev/null 2>&1
-[ -z "$(git status --porcelain -- src)" ] && echo "src clean after mutations" || { echo "SRC DIRTY"; fail=1; }
-exit $fail
+mut_summary keep_bg

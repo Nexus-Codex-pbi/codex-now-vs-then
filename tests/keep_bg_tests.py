@@ -169,7 +169,7 @@ class Rig:
         if palette_fg:
             cfg['paletteForeground'] = palette_fg
         self.page.goto('about:blank')  # a new document realm: no global from the previous mount survives
-        self.page.set_content('<html><head></head><body style="margin:0"></body></html>')
+        self.page.set_content(render.DOCTYPE + '<html><head></head><body style="margin:0"></body></html>')
         for script in (self.bundle, HERE / 'host.js', HERE / 'normalize.js'):
             self.page.add_script_tag(path=str(script))
         self.page.evaluate('c => NVT.mountVisual(c)', cfg)
@@ -744,7 +744,8 @@ def main():
                 passed += 1
                 results.append({'case': cid, 'pass': True})
             except Exception as error:  # a failure or an exception is reported, never swallowed
-                print(f'FAIL {cid} {str(error)[:600]}')
+                tag = '' if isinstance(error, Failure) else f'HARNESS-ERROR {type(error).__name__}: '
+                print(f'FAIL {cid} {tag}{str(error)[:600]}')
                 failed += 1
                 results.append({'case': cid, 'pass': False, 'reason': str(error)})
             sys.stdout.flush()

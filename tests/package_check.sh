@@ -13,6 +13,12 @@ export NVT_OUT="${NVT_OUT:-/tmp/nvt-comet-harness}"
 cd "$REPO"
 SHIPPED_NAME=codexNowVsThenB2C6CB414F6F4EE09B03B9AA6D829742.1.1.0.30.pbiviz
 SHIPPED="dist/$SHIPPED_NAME"
+# The package is built at pbiviz.json's version (1.1.0.31 since fix/many-rows merged); at 1.1.0.30 it
+# overwrites the shipped file, at any other version it is a new file next to it. Either way dist/ is
+# restored exactly afterwards.
+VERSION=$(python3 -c "import json; print(json.load(open('pbiviz.json'))['visual']['version'])")
+GUID=$(python3 -c "import json; print(json.load(open('pbiviz.json'))['visual']['guid'])")
+BUILT="dist/$GUID.$VERSION.pbiviz"
 EXPECT=9701c0104753babecaea08f85f6b601b6823e0744d85ac5fe8baea1d1e1d4781
 fail=0
 say() { echo "PACKAGE_CHECK $*"; }
@@ -33,7 +39,8 @@ RC=$?
 say "pbiviz package exit: $RC"
 tail -4 "$NVT_OUT/pkg/package.log" | sed 's/^/PACKAGE_CHECK   log: /'
 [ $RC -eq 0 ] || bad "pbiviz package failed"
-[ -f "$SHIPPED" ] && cp "$SHIPPED" "$NVT_OUT/comet.pbiviz"
+say "built at pbiviz.json version $VERSION: $BUILT"
+[ -f "$BUILT" ] && cp "$BUILT" "$NVT_OUT/comet.pbiviz"
 
 # restore dist/ exactly (the build wrote over the shipped file)
 rm -rf dist && cp -a "$NVT_OUT/pkg/dist-backup" dist
@@ -64,6 +71,26 @@ PY
     [ "$n" -eq 0 ] && say "absent: $mustnot (files containing it: 0)" || bad "found in package: $mustnot ($n files)"
   done
   n=$(grep -c "NVT_HARNESS_SENTINEL_9f3c" "$RES"); say "harness sentinel occurrences in the package json: $n"
+  python3 - "$RES" "$NVT_OUT/pkg/unzipped" <<'PY' || fail=1
+import json, sys
+from pathlib import Path
+d = json.loads(Path(sys.argv[1]).read_text())
+ok = True
+def say(m): print('PACKAGE_CHECK ' + m)
+def bad(m):
+    global ok; ok = False; print('PACKAGE_CHECK FAIL ' + m)
+css, js = d['content'].get('css', ''), d['content'].get('js', '')
+say(f'version in package: {d["visual"]["version"]}')
+(say if css.strip() else bad)(f'content.css length {len(css)} (must be non-empty)')
+for call in ('getAvailableServicePlans', 'notifyLicenseRequired'):
+    n = js.count(call)
+    (say if n else bad)(f'licence call {call}: {n} occurrences in content.js')
+caps = d.get('capabilities', {})
+counts = [m.get('categorical', {}).get('categories', {}).get('dataReductionAlgorithm', {}).get('top', {}).get('count')
+          for m in caps.get('dataViewMappings', [])]
+(say if counts and all(c == 30000 for c in counts) else bad)(f'packaged capabilities dataReductionAlgorithm top count: {counts} (must be 30000)')
+sys.exit(0 if ok else 1)
+PY
   COMET_BYTES=$(stat -c %s "$NVT_OUT/comet.pbiviz")
 else
   bad "no comet package to inspect"; COMET_BYTES=0

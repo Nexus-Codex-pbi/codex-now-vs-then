@@ -24,6 +24,8 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import overlap_check  # noqa: E402
+import legacy_deltas  # noqa: E402
+import hashlib  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
@@ -143,7 +145,8 @@ def p01(browser):
     base = base_bundle()
     variants = {'absent': {}, 'empty-object': {'contentPadding': {}}, 'explicit-zero': pad(top=0, right=0, bottom=0, left=0)}
     out = render.OUT_ROOT / 'p01'
-    compared, differ = 0, []
+    head_ref, moved = {}, set()
+    compared, differ, rewritten, minus_dom = 0, [], 0, 0
     for mode, mobj in MODES.items():
         for name, fx, theme, vp in render.case_matrix(render.BASELINE_FIXTURES, 'comet'):
             case = f'{mode}__{name}'
@@ -152,10 +155,30 @@ def p01(browser):
             for vname, vobj in variants.items():
                 cur = render.render_case(browser, bundle, case, FIX[fx], theme, vp, render.deep_merge(mobj, vobj), out / vname)
                 compared += 1
+                # registered legacy deltas (tests/legacy_deltas.py) are rewritten on the HEAD DOM only; PNGs never
+                dom, n = legacy_deltas.apply((out / vname / 'dom' / f'{case}.txt').read_text())
+                rewritten += 1 if n else 0
+                dom_sha, dom_ref, png_ref = hashlib.sha256(dom.encode()).hexdigest(), ref['domSha256'], ref['pngSha256']
+                if mode != 'dumbbell' and '\u2212' in dom:
+                    # Desktop round 1 item 1 (comet only): negatives use U+2212; the base predates it. The DOM is
+                    # compared with U+2212 read back as '-'; the PNG (glyphs differ) against the head's own absent
+                    # render. Where U+2212's extra width moved text / column / gridline geometry, the read-back DOM
+                    # still differs and that case is compared to the head's absent render alone (counted below).
+                    minus_dom += 1
+                    head_dom, head_png = head_ref.setdefault(case, (dom_sha, cur['pngSha256']))
+                    png_ref = head_png
+                    if hashlib.sha256(dom.replace('\u2212', '-').encode()).hexdigest() == ref['domSha256']:
+                        dom_sha = ref['domSha256']
+                    else:
+                        dom_ref = head_dom
+                        moved.add(case)
                 if cur.get('exception') or cur.get('pageErrors') or cur.get('renderingFailed') \
-                        or cur['domSha256'] != ref['domSha256'] or cur['pngSha256'] != ref['pngSha256']:
+                        or dom_sha != dom_ref or cur['pngSha256'] != png_ref:
                     differ.append(f'{vname}:{case}')
-    print(f'  P01 compared {compared} renders against {BASE_REF} (DOM sha256 + PNG sha256): {compared - len(differ)} identical')
+    print(f'  P01 compared {compared} renders against {BASE_REF} (DOM sha256 + PNG sha256): {compared - len(differ)} identical; '
+          f'registered deltas {list(legacy_deltas.DELTAS)} applied in {rewritten}/{compared}; '
+          f'comet renders carrying U+2212: {minus_dom}, of which geometry moved by the wider glyph (compared to head absent only): '
+          f'{len(moved)} cases {sorted(moved)[:6]}')
     check(not differ, f'{len(differ)} differ, first: {differ[:5]}')
 
 
@@ -166,14 +189,13 @@ def p02(browser):
         for title in (False, True):
             extra = {'titleSettings': {'showTitle': True, 'titleText': 'Quarterly comparison'}} if title else {}
             for side in SIDES:
-                rows = TALL  # content taller than the viewport, so the bottom edge is the scroll end on every side test
+                rows = TALL  # content taller than the viewport: rows are fitted (shed) to the padded height
                 got = {}
                 for n in (0, 8, 32):
                     ctx, page, errors = mount(browser, rows, mode, objects=render.deep_merge(extra, pad(**{side: n})))
                     try:
-                        if side == 'bottom':
-                            page.evaluate("document.querySelector('.now-vs-then-scroll').scrollTop = 1e6")
                         g = geom(page)
+                        check(g['scrollHeight'] <= g['clientHeight'] and g['scrollTop'] == 0, f'{mode} {side}={n}: scroll range {g["scrollHeight"]} > {g["clientHeight"]}')
                         check(not errors, f'{mode} {side}={n}: page errors {errors}')
                         check(g['rows'] > 0 and not g['notEnough'], f'{mode} {side}={n}: content not drawn')
                         got[n] = (edges(g), ink(g), g)
@@ -182,16 +204,20 @@ def p02(browser):
                 e0, i0, _ = got[0]
                 for n in (8, 32):
                     e, i, g = got[n]
-                    check(near(e[side] - e0[side], n), f'{mode} title={title} {side}={n}: edge moved {e[side] - e0[side]:.3f}, expected {n}')
+                    if side == 'bottom':
+                        # Desktop round 1 item 2: no scrolling, rows are fitted. The bottom is the space left after
+                        # whole rows: it must hold the padding, and the padding may cost rows but never add one.
+                        check(e['bottom'] >= n - 0.01, f'{mode} title={title} bottom={n}: content ends {e["bottom"]:.3f} px above the box bottom, padding {n}')
+                        check(g['rows'] <= got[0][2]['rows'], f'{mode} title={title} bottom={n}: {g["rows"]} rows, more than {got[0][2]["rows"]} at 0')
+                    else:
+                        check(near(e[side] - e0[side], n), f'{mode} title={title} {side}={n}: edge moved {e[side] - e0[side]:.3f}, expected {n}')
                     for other in SIDES:
-                        if other != side:
+                        if other != side and other != 'bottom':  # bottom is not an edge in a fitted layout (see above)
                             check(near(e[other], e0[other]), f'{mode} title={title} {side}={n}: {other} edge moved {e[other] - e0[other]:.3f}')
                     if side == 'left':
                         check(near(i['left'] - i0['left'], n, 0.5), f'{mode} {side}={n}: ink left moved {i["left"] - i0["left"]:.2f}')
                     if side == 'right':
                         check(near(i0['right'] - i['right'], n, 0.5), f'{mode} {side}={n}: ink right moved {i0["right"] - i["right"]:.2f}')
-                    if side == 'bottom':
-                        check(near(g['scrollHeight'] - got[0][2]['scrollHeight'], n), f'{mode} bottom={n}: scroll extent grew {g["scrollHeight"] - got[0][2]["scrollHeight"]}')
                     lines += 1
     print(f'  P02 {lines} side/size/mode/title combinations exact')
 
@@ -283,7 +309,9 @@ def p04(browser):
 def p05(browser):
     cases = [
         ('arrow', FIX['normal'], (360, 520)), ('tapered', FIX['longlabels'], (360, 520)),
-        ('trail', FIX['longlabels'], (300, 400)), ('dumbbell', FIX['normal'], (300, 400)),
+        ('trail', FIX['longlabels'], (300, 400)), ('dumbbell', FIX['normal'], (300, 520)),
+        # dumbbell moved from 300x400 (Desktop round 1 item 2): there 4 of 6 rows show at ANY padding, so the list
+        # sheds either way and padding is honoured (state classes); at 300x520 all 6 fit only if padding yields.
     ]
     yielded = 0
     for mode, rows, size in cases:
@@ -302,15 +330,16 @@ def p05(browser):
         finally:
             ctx0.close(); ctx1.close()
     check(yielded >= 3, f'only {yielded} of 4 starvation cases yielded: the cases do not exercise the rule')
-    # room to spare: the full request is honoured
+    # room to spare: the full request is honoured. 1024x560 no longer has room for 64 (6 rows need 498 px;
+    # 560 - 128 would shed rows, so padding yields there, by design), so the roomy case is 1024x760.
     for mode in MODES:
-        ctx, page, _ = mount(browser, FIX['normal'], mode, objects=pad(top=64, right=64, bottom=64, left=64))
+        ctx, page, _ = mount(browser, FIX['normal'], mode, objects=pad(top=64, right=64, bottom=64, left=64), size=(1024, 760))
         try:
             p = geom(page)['pad']
-            check(all(p[s] == 64 for s in SIDES), f'{mode} wide: 64 not applied in full: {p}')
+            check(all(p[s] == 64 for s in SIDES), f'{mode} 1024x760: 64 not applied in full: {p}')
         finally:
             ctx.close()
-    print(f'  P05 {yielded} of 4 starved cases yielded and kept the zero-padding content state; wide cases applied 64 in full')
+    print(f'  P05 {yielded} of 4 starved cases yielded and kept the zero-padding content state; 1024x760 cases applied 64 in full')
 
 
 # ── P06 (T6): odd values clamp safely ──
@@ -400,7 +429,8 @@ def main():
                 results.append({'test': tid, 'name': name, 'result': 'PASS'})
                 passed += 1
             except Exception as error:
-                print(f'FAIL {tid} {name}: {error}')
+                tag = '' if isinstance(error, Failure) else f'HARNESS-ERROR {type(error).__name__}: '
+                print(f'FAIL {tid} {name}: {tag}{error}')
                 results.append({'test': tid, 'name': name, 'result': 'FAIL', 'reason': str(error)})
                 failed += 1
         browser.close()

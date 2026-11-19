@@ -59,12 +59,17 @@ def load_fixtures():
     return json.loads((HERE / 'fixtures.json').read_text())
 
 
+# NVT_PAGE_MODE=standards renders under <!doctype html> (CSS1Compat); the default stays quirks,
+# the mode every committed baseline was rendered in. Every suite's page uses this prefix.
+DOCTYPE = '<!doctype html>' if os.environ.get('NVT_PAGE_MODE') == 'standards' else ''
+
+
 def make_page(browser, width, height, bundle):
     context = browser.new_context(viewport={'width': width, 'height': height}, device_scale_factor=1, reduced_motion='reduce')
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.set_content('<html><head></head><body style="margin:0"></body></html>')
+    page.set_content(DOCTYPE + '<html><head></head><body style="margin:0"></body></html>')
     page.add_script_tag(path=str(bundle))
     page.add_script_tag(path=str(HERE / 'host.js'))
     page.add_script_tag(path=str(HERE / 'normalize.js'))
@@ -77,6 +82,7 @@ def render_case(browser, bundle, name, rows, theme, vp, overlay, out_dir, fullhe
     context, page, errors = make_page(browser, width, height, bundle)
     result = {'case': name, 'pageErrors': errors}
     try:
+        result['compat'] = page.evaluate('document.compatMode')
         page.evaluate('c => NVT.mountVisual(c)', config)
         page.evaluate('NVT.settle()')
         if fullheight:
@@ -122,7 +128,7 @@ def main():
     names = args.fixtures.split(',') if args.fixtures else BASELINE_FIXTURES
     filters = [c for c in args.cases.split(',') if c]
     cases = [c for c in case_matrix(names, args.matrix) if not filters or any(f in c[0] for f in filters)]
-    bundle = OUT_ROOT / 'bundle' / 'visual.js'
+    bundle = Path(os.environ['NVT_BUNDLE']) if os.environ.get('NVT_BUNDLE') else OUT_ROOT / 'bundle' / 'visual.js'
     if not bundle.exists():
         sys.exit(f'missing bundle {bundle}: run node tests/build.cjs first')
     results = []

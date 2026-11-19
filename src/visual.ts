@@ -82,6 +82,15 @@ function scalePadding(p: ContentPadding, step: number): ContentPadding {
  *  Comet how many layout degradations (dropped columns / fitted text) the renderer took. */
 interface ContentState { rendered: boolean; level: number; fallbackText: boolean }
 
+/** The "+N more" line under rows shed to fit the height (Desktop round 1). */
+const FIT_NOTICE_H = 18;
+/** Fit states for the starvation rule (added to a renderer's layout level, kept below the 1e6
+ *  fallback). Padding yields when it would move the content to a worse STATE (every row shown ->
+ *  rows shed -> scaled below the minimum); it does not yield to save one more row of a list that is
+ *  shed at any padding, so a long list still shows the padding the user set. */
+const FIT_SHED = 1000;
+const FIT_SCALED = 100000;
+
 /** Lower is better. A drawn chart beats the fallback; fewer degradations beat more. */
 function padScore(state: ContentState): number {
     return state.rendered ? state.level : 1e6 + (state.fallbackText ? 0 : 1);
@@ -220,6 +229,8 @@ export class Visual implements IVisual {
 
     /** The content padding applied by the last render (after clamping and the starvation rule). */
     private contentPadding: ContentPadding = ZERO_PADDING;
+    /** Below the minimum drawing size the renderers lay out at a virtual height (Desktop round 1). */
+    private freeHeightOverride: number | null = null;
 
     private readonly contextMenuHandler = (event: MouseEvent): void => {
         const element = event.target instanceof Element ? event.target.closest(".metric-row") : null;
@@ -263,7 +274,10 @@ export class Visual implements IVisual {
             // (Neil, 2026-07-30). The width is also reduced below; this is the
             // backstop.
             .style("overflow-x", "hidden")
-            .style("overflow-y", "auto")
+            // Desktop round 1 (owner: the visual never shows a scrollbar): rows, title and notices
+            // are fitted to the height in update(), so vertical overflow is never legitimate
+            // either. `hidden` is the backstop; the real-scrollbar gate measures the scroll range.
+            .style("overflow-y", "hidden")
             .style("position", "relative");
 
         // Context menu. Listener on target AND on the inner scrollContainer —
@@ -356,6 +370,7 @@ export class Visual implements IVisual {
             this.svg.node()?.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
             this.svg.selectAll("*").interrupt().on("mousemove mouseleave click keydown", null).remove();
             this.svg.attr("width", 0).attr("height", 0);
+            this.clearScale();
             this.gradientDefs = this.svg.append("defs") as unknown as
                 Selection<SVGDefsElement, unknown, null, undefined>;
 
@@ -397,7 +412,17 @@ export class Visual implements IVisual {
                 palette: this.host.colorPalette,
                 metadataObjects: dataView?.metadata?.objects,
             });
-            this.applyContentPadding(sc, requestedPadding);
+            // Padding can never be larger than the box (border-box: the container would grow past
+            // the viewport); each axis scales down to fit, the pane value is left as set.
+            const borderX = sc.offsetWidth - sc.clientWidth;
+            const borderY = sc.offsetHeight - sc.clientHeight;
+            const fitPadding = (p: ContentPadding): ContentPadding => {
+                const sx = Math.min(1, Math.max(0, width - borderX) / Math.max(1, p.left + p.right));
+                const sy = Math.min(1, Math.max(0, height - borderY) / Math.max(1, p.top + p.bottom));
+                if (sx === 1 && sy === 1) return p;
+                return { top: Math.floor(p.top * sy), right: Math.floor(p.right * sx), bottom: Math.floor(p.bottom * sy), left: Math.floor(p.left * sx) };
+            };
+            this.applyContentPadding(sc, fitPadding(requestedPadding));
 
             // Corner-bracket re-tint each update (created once in the constructor).
             applyCardSignature(this.cornerSignature, this.formattingSettings.cardSignature, {
@@ -436,8 +461,9 @@ export class Visual implements IVisual {
                     autoHex: neonColorFor(accentToken(this.accentTheme), codex), hcActive: hc.active, hcColor: hc.color, mirror: true, muted: true,
                     flareHex: flareHexFor(codex),
                 });
-                this.renderEmpty(Math.max(0, sc.clientWidth - requestedPadding.left - requestedPadding.right),
-                    Math.max(0, sc.clientHeight - requestedPadding.top - requestedPadding.bottom), theme,
+                const ep = fitPadding(requestedPadding);
+                this.renderEmpty(Math.max(0, sc.clientWidth - ep.left - ep.right),
+                    Math.max(0, sc.clientHeight - ep.top - ep.bottom), theme,
                     rangeOverflow || this.unsupportedRangeRows > 0 ? "Visual_UnsupportedRange_All" : "Visual_EmptyState");
                 this.eventService.renderingFinished(options);
                 return;
@@ -518,34 +544,101 @@ export class Visual implements IVisual {
             // measurement below is the one made before the setting existed.
             const isDumbbell = resolveMarkStyle(this.formattingSettings.comparisonCard.markStyle) === "dumbbell";
             const cometStyle = resolveCometStyle(this.formattingSettings.comparisonCard.cometStyle);
-            let renders = 0;
-            const renderAt = (p: ContentPadding): ContentState => {
-                if (renders++ > 0) this.resetSvg();
-                this.applyContentPadding(sc, p);
-                const innerWidth = (): number => Math.max(0, sc.clientWidth - p.left - p.right);
-                let drawn: boolean;
-                let level = 0;
+            // Comet only: the host marked the data as segmented, or the category cap was reached,
+            // so the rows received may not be all the rows there are.
+            let cometIncomplete = false;
+            if (!isDumbbell) {
+                cometIncomplete = !!dataView?.metadata?.segment
+                    || (this.categoricalCategories?.values?.length ?? 0) >= CATEGORY_CAP;
+            }
+            // 1180.2.4: rows left out for overflow are announced, never drawn as zero. The notices go
+            // in before the chart is laid out so their height is part of the fit (Desktop round 1).
+            if (this.unsupportedRangeRows > 0) this.appendRangeNotice();
+            if (cometIncomplete) this.appendDataNotice();
+            const draw = (list: MetricRow[], drawWidth: number): { drawn: boolean; level: number } => {
                 if (isDumbbell) {
-                    const contentH = this.computeContentHeight(rows);
-                    this.svg.attr("height", contentH);
-                    const drawWidth = innerWidth();
+                    this.svg.attr("height", this.computeContentHeight(list));
                     this.svg.attr("width", drawWidth);
-                    drawn = this.renderDumbbell(rows, drawWidth, shouldAnimate, showAxisTitles, xAxisTitleText, yAxisTitleText, theme, hc);
-                } else {
-                    // Comet: the same rows, scales, formatters and interactions, drawn by cometStyles.ts.
-                    const drawWidth = innerWidth();
-                    const ctx = this.buildCometContext(rows, drawWidth, shouldAnimate, theme, hc);
-                    this.svg.attr("height", computeCometContentHeight(cometStyle, rows.length, ctx));
-                    this.svg.attr("width", drawWidth);
-                    drawn = renderComet(cometStyle, ctx, this.contentFreeHeight());
-                    level = ctx.layoutLevel ?? 0;
+                    return { drawn: this.renderDumbbell(list, drawWidth, shouldAnimate, showAxisTitles, xAxisTitleText, yAxisTitleText, theme, hc), level: 0 };
                 }
-                return { rendered: drawn, level, fallbackText: !this.svg.select("text").empty() };
+                // Comet: the same rows, scales, formatters and interactions, drawn by cometStyles.ts.
+                const ctx = this.buildCometContext(list, drawWidth, shouldAnimate, theme, hc);
+                this.svg.attr("height", computeCometContentHeight(cometStyle, list.length, ctx));
+                this.svg.attr("width", drawWidth);
+                const drawn = renderComet(cometStyle, ctx, this.contentFreeHeight());
+                return { drawn, level: ctx.layoutLevel ?? 0 };
+            };
+            const heightOf = (list: MetricRow[], drawWidth: number): number => isDumbbell
+                ? this.computeContentHeight(list)
+                : computeCometContentHeight(cometStyle, list.length, this.buildCometContext(list, drawWidth, false, theme, hc));
+            let renders = 0;
+            const renderAt = (requestedP: ContentPadding): ContentState => {
+                if (renders++ > 0) this.resetSvg();
+                const p = fitPadding(requestedP);
+                this.applyContentPadding(sc, p);
+                this.fitChrome(p);
+                const drawWidth = Math.max(0, sc.clientWidth - p.left - p.right);
+                const free = Math.max(0, this.contentFreeHeight());
+                // A list whose content height already exceeds the room is never drawn in full first.
+                const overflows = heightOf(rows, drawWidth) > free + 0.5;
+                let result = overflows ? { drawn: true, level: 0 } : draw(rows, drawWidth);
+                let fitLevel = 0;
+                // Desktop round 1 (owner: never a scrollbar, nothing half drawn): rows that do not fit
+                // the height are shed from the tail and named in a "+N more" line; when not even one
+                // row fits, one row is drawn at its own height and scaled down uniformly (viewBox).
+                if (overflows || (result.drawn && (Number(this.svg.attr("height")) || 0) > free + 0.5)) {
+                    const h1 = heightOf(rows.slice(0, 1), drawWidth);
+                    const rowH = rows.length > 1 ? heightOf(rows.slice(0, 2), drawWidth) - h1 : h1;
+                    const room = (k: number): number => heightOf(rows.slice(0, k), drawWidth) + (k < rows.length ? FIT_NOTICE_H : 0);
+                    let k = rowH > 0 ? Math.floor((free - FIT_NOTICE_H - (h1 - rowH)) / rowH) : 0;
+                    k = Math.max(0, Math.min(rows.length - 1, k));
+                    while (k > 0 && room(k) > free) k--;
+                    if (k >= 1) {
+                        this.resetSvg();
+                        result = draw(rows.slice(0, k), drawWidth);
+                        if (result.drawn) {
+                            const h = Number(this.svg.attr("height")) || 0;
+                            this.svg.attr("height", h + FIT_NOTICE_H);
+                            this.appendFitNotice(rows.slice(k), h + 12, drawWidth);
+                        }
+                        fitLevel = FIT_SHED;
+                    } else {
+                        const keep = rows.slice(0, 1);
+                        const virtualH = h1 + (rows.length > 1 ? FIT_NOTICE_H : 0);
+                        const scale = free / virtualH;
+                        this.resetSvg();
+                        if (scale > 0) {
+                            const virtualW = drawWidth / scale;
+                            this.freeHeightOverride = virtualH;
+                            try {
+                                result = draw(keep, virtualW);
+                            } finally {
+                                this.freeHeightOverride = null;
+                            }
+                            if (!result.drawn) {
+                                // Too narrow even at the virtual size: the native Not-enough-space
+                                // screen, judged at the real width.
+                                this.resetSvg();
+                                result = draw(keep, drawWidth);
+                            } else {
+                                if (rows.length > 1) this.appendFitNotice(rows.slice(1), h1 + 12, virtualW);
+                                this.svg.attr("viewBox", `0 0 ${virtualW} ${virtualH}`)
+                                    .attr("preserveAspectRatio", "xMinYMin meet")
+                                    .attr("width", drawWidth).attr("height", free);
+                            }
+                        } else {
+                            result = { drawn: false, level: 0 };
+                        }
+                        fitLevel = FIT_SCALED;
+                    }
+                }
+                this.appendShedTitle();
+                return { rendered: result.drawn, level: result.level + fitLevel, fallbackText: !this.svg.select("text").empty() };
             };
             // Starvation rule: padding yields before the content does. When the requested padding
-            // leaves the content in a worse state (a dropped column, fitted text, the Not-enough-space
-            // fallback) than it has with no padding, all four sides shrink by the same factor, in
-            // eighths toward 0, to the largest padding that keeps the no-padding state.
+            // leaves the content in a worse state (a dropped column, fitted text, shed rows, the
+            // Not-enough-space fallback) than it has with no padding, all four sides shrink by the same
+            // factor, in eighths toward 0, to the largest padding that keeps the no-padding state.
             const requested = requestedPadding;
             let state = renderAt(requested);
             if (padScore(state) > 0 && !paddingIsZero(requested)) {
@@ -561,22 +654,11 @@ export class Visual implements IVisual {
                     state = renderAt(requested);
                 }
             }
-            const rendered = state.rendered;
-            // Comet only: the host marked the data as segmented, or the category cap was reached,
-            // so the rows received may not be all the rows there are.
-            let cometIncomplete = false;
-            if (!isDumbbell) {
-                cometIncomplete = !!dataView?.metadata?.segment
-                    || (this.categoricalCategories?.values?.length ?? 0) >= CATEGORY_CAP;
-            }
-            if (!rendered) {
+            if (!state.rendered) {
                 const p = this.contentPadding;
                 this.svg.attr("height", Math.max(0, this.contentFreeHeight()));
                 this.svg.attr("width", Math.max(0, sc.clientWidth - p.left - p.right));
             }
-            // 1180.2.4: rows left out for overflow are announced, never drawn as zero.
-            if (this.unsupportedRangeRows > 0) this.appendRangeNotice();
-            if (cometIncomplete) this.appendDataNotice();
 
             this.eventService.renderingFinished(options);
         } catch (e) {
@@ -604,8 +686,77 @@ export class Visual implements IVisual {
 
     /** Height left for the chart under the title, inside the content padding. */
     private contentFreeHeight(): number {
+        if (this.freeHeightOverride !== null) return this.freeHeightOverride;
         const sc = this.scrollContainer.node() as HTMLElement;
-        return sc.clientHeight - this.contentPadding.top - this.contentPadding.bottom - this.titleEl.offsetHeight;
+        // Only in-flow chrome takes height: a shed title or notice is out of flow (fitChrome).
+        const flow = (el: HTMLElement | null): number => el && el.getAttribute("data-nvt-shed") !== "true" ? el.offsetHeight : 0;
+        let notices = 0;
+        sc.querySelectorAll<HTMLElement>(".nvt-range-notice, .nvt-data-notice").forEach(n => { notices += flow(n); });
+        return sc.clientHeight - this.contentPadding.top - this.contentPadding.bottom - flow(this.titleEl) - notices;
+    }
+
+    /** Desktop round 1: the title and the notices fit the box or are shed, never half drawn. A title
+     *  taller than 40% of the box becomes one ellipsized line (full text in its tooltip); a line still
+     *  taller than half the box is shed visually and stays the accessible name. Notices do the same
+     *  at 25% / 35%. Nothing here changes a box where the chrome already fits. */
+    private fitChrome(p: ContentPadding): void {
+        const sc = this.scrollContainer.node() as HTMLElement;
+        const box = Math.max(0, sc.clientHeight - p.top - p.bottom);
+        const fit = (el: HTMLElement, line: number, shed: number): void => {
+            for (const prop of ["white-space", "overflow", "text-overflow", "position", "top", "left", "width", "height", "clip-path", "pointer-events"]) el.style.removeProperty(prop);
+            el.removeAttribute("title");
+            el.removeAttribute("data-nvt-fit");
+            el.removeAttribute("data-nvt-shed");
+            if (el.style.display === "none" || el.offsetHeight <= box * line) return;
+            el.style.whiteSpace = "nowrap";
+            el.style.overflow = "hidden";
+            el.style.textOverflow = "ellipsis";
+            el.setAttribute("title", el.textContent || "");
+            el.setAttribute("data-nvt-fit", "line");
+            if (el.offsetHeight <= box * shed) return;
+            el.style.position = "absolute";
+            el.style.top = "0";
+            el.style.left = "0";
+            el.style.width = "1px";
+            el.style.height = "1px";
+            el.style.clipPath = "inset(50%)";
+            el.style.pointerEvents = "none";
+            el.setAttribute("data-nvt-shed", "true");
+        };
+        fit(this.titleEl, 0.4, 0.5);
+        sc.querySelectorAll<HTMLElement>(".nvt-range-notice, .nvt-data-notice").forEach(n => fit(n, 0.25, 0.35));
+    }
+
+    /** Desktop round 1: the rows that did not fit are named, never silently dropped. A "+N more" line
+     *  under the drawn rows; its tooltip and accessible name list the categories left out. */
+    private appendFitNotice(shed: MetricRow[], y: number, width: number): void {
+        const names = shed.slice(0, 50).map(r => r.category).join(", ") + (shed.length > 50 ? ", …" : "");
+        const full = this.localizationManager.getDisplayName("Visual_FitMoreTitle").replace("{0}", names);
+        const t = this.svg.append("text")
+            .classed("nvt-fit-notice", true)
+            .attr("x", 16).attr("y", y)
+            .attr("font-size", "11px")
+            .attr("font-family", "Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
+            .attr("fill", this.isHighContrast ? this.highContrastForeground : this.secondaryInk())
+            .attr("aria-label", full)
+            .text(this.localizationManager.getDisplayName("Visual_FitMore").replace("{0}", String(shed.length)));
+        t.append("title").text(full);
+        this.fitCategoryLabel(t.node() as SVGTextElement, Math.max(0, width - 24));
+    }
+
+    /** The shed title stays reachable by tooltip over the chart. */
+    private appendShedTitle(): void {
+        if (this.titleEl.getAttribute("data-nvt-shed") === "true" && this.titleEl.textContent) {
+            this.svg.insert("title", ":first-child").classed("nvt-shed-title", true).text(this.titleEl.textContent);
+        }
+    }
+
+    /** Remove a previous render's below-minimum scaling (no attribute is written when none was set). */
+    private clearScale(): void {
+        const node = this.svg.node();
+        if (!node) return;
+        node.removeAttribute("viewBox");
+        node.removeAttribute("preserveAspectRatio");
     }
 
     /** The same clear update() makes, for a re-render inside one update (starvation rule). */
@@ -613,6 +764,7 @@ export class Visual implements IVisual {
         this.svg.node()?.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
         this.svg.selectAll("*").interrupt().on("mousemove mouseleave click keydown", null).remove();
         this.svg.attr("width", 0).attr("height", 0);
+        this.clearScale();
         this.gradientDefs = this.svg.append("defs") as unknown as
             Selection<SVGDefsElement, unknown, null, undefined>;
     }

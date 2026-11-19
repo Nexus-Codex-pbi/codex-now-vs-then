@@ -52,7 +52,7 @@ def mount(browser, rows, mode='dumbbell', theme='light', vp='wide', extra=None, 
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.set_content('<html><head></head><body style="margin:0"></body></html>')
+    page.set_content(render.DOCTYPE + '<html><head></head><body style="margin:0"></body></html>')
     page.add_script_tag(path=str(bundle))
     page.add_script_tag(path=str(render.HERE / 'host.js'))
     page.add_script_tag(path=str(render.HERE / 'normalize.js'))
@@ -270,7 +270,7 @@ def t09(browser):
     config = {'width': width, 'height': 300, 'rows': FIX['normal'], 'objects': MODES['trail'], 'pageBackground': '#ffffff'}
     context = browser.new_context(viewport={'width': width, 'height': 700}, device_scale_factor=1, reduced_motion='reduce')
     page = context.new_page()
-    page.set_content('<html><body style="margin:0"></body></html>')
+    page.set_content(render.DOCTYPE + '<html><body style="margin:0"></body></html>')
     page.add_script_tag(path=str(bundle))
     page.add_script_tag(path=str(render.HERE / 'host.js'))
     page.evaluate('c => { NVT.mountVisual(c, "host"); NVT.mountVisual(c, "host2"); }', config)
@@ -937,6 +937,121 @@ def t25(browser):
     print(f'   comet negative surfaces carrying U+2212 and no hyphen-minus: {checked}')
 
 
+# ── T26 (item 0, 1180.2.4 Many Rows): 4000 dumbbell rows, all drawn, inside the time budget ──
+MANY_ROWS = [{'category': f'Metric {i:05d} region', 'now': 1000 + (i * 37) % 900, 'then': 1000 + (i * 53) % 900} for i in range(4000)]
+MANY_ROWS_BUDGET_MS = 6000
+
+
+def t26(browser):
+    # The host viewport is tall enough for every row (no fitting), the browser window is not.
+    width, _ = render.VIEWPORTS['wide']
+    config = {'width': width, 'height': 4000 * 90, 'rows': MANY_ROWS, 'objects': {}, 'strings': STRINGS, 'pageBackground': '#ffffff'}
+    context = browser.new_context(viewport={'width': width, 'height': 560}, device_scale_factor=1, reduced_motion='reduce')
+    page = context.new_page()
+    try:
+        page.set_content(render.DOCTYPE + '<html><head></head><body style="margin:0"></body></html>')
+        page.add_script_tag(path=str(bundle))
+        page.add_script_tag(path=str(render.HERE / 'host.js'))
+        page.evaluate('c => { window.__cfg = c; }', config)
+        ms = page.evaluate('() => { const t = performance.now(); NVT.mountVisual(window.__cfg); return performance.now() - t; }')
+        drawn = page.evaluate("document.querySelectorAll('#host .metric-row').length")
+        check(drawn == 4000, f'{drawn} of 4000 rows drawn (the timing would not be of the full list)')
+        check(failed_count(page) == 0, 'renderingFailed')
+        check(ms < MANY_ROWS_BUDGET_MS, f'4000 rows took {ms:.0f} ms, budget {MANY_ROWS_BUDGET_MS} ms')
+        print(f'   4000 dumbbell rows drawn in {ms:.0f} ms (budget {MANY_ROWS_BUDGET_MS} ms)')
+    finally:
+        context.close()
+
+
+# ── T27 (item 2): nothing scrolls, nothing is half drawn; shed rows and title stay reachable ──
+SB_ROWS = [
+    {'category': 'Revenue', 'now': 247900, 'then': 197600, 'format': 'currency'},
+    {'category': 'Active Users', 'now': 1847, 'then': 1520},
+    {'category': 'Conversion Rate', 'now': 12.8, 'then': 10.9, 'format': 'percent'},
+    {'category': 'Error Rate', 'now': 2.3, 'then': 3.8, 'format': 'percent', 'direction': 'downIsGood'},
+    {'category': 'Avg Response Time', 'now': 142, 'then': 186.2, 'direction': 'downIsGood'},
+    {'category': 'Churn Rate', 'now': 5.8, 'then': 5.1, 'format': 'percent', 'direction': 'downIsGood'},
+    {'category': 'NPS Score', 'now': 42, 'then': 42},
+]
+FIT_JS = """() => {
+    const root = document.querySelector('#host .now-vs-then-scroll');
+    const n = root.querySelector('.nvt-fit-notice');
+    const svg = root.querySelector('svg.now-vs-then-svg');
+    const title = root.querySelector('.now-vs-then-title');
+    return {overflowY: getComputedStyle(root).overflowY, rows: root.querySelectorAll('.metric-row').length,
+            notice: n ? n.textContent : null, noticeAria: n ? n.getAttribute('aria-label') : null,
+            noticeTip: n && n.querySelector('title') ? n.querySelector('title').textContent : null,
+            titleState: title.dataset.nvtShed === 'true' ? 'shed' : (title.dataset.nvtFit || 'full'),
+            titleTip: title.getAttribute('title'), shedTitleTip: svg.querySelector('title.nvt-shed-title') ? svg.querySelector('title.nvt-shed-title').textContent : null,
+            viewBox: svg.getAttribute('viewBox')};
+}"""
+
+
+def t27(browser):
+    import scrollbars  # the permanent gate's measurement, here on a small fast matrix
+    title = 'Codex Now vs Then quarterly operating comparison'
+    seen = {'shed rows': 0, 'scaled': 0, 'title line': 0, 'title shed': 0, 'notice fitted': 0}
+    for mode in MODES:
+        for (w, h) in ((300, 200), (320, 180), (90, 60), (200, 150), (480, 120), (640, 360), (360, 520)):
+            for pad in (0, 32):
+                objects = {'titleSettings': {'showTitle': True, 'titleText': title}}
+                if pad:
+                    objects['contentPadding'] = {'top': pad, 'right': pad, 'bottom': pad, 'left': pad}
+                extra = {'width': w, 'height': h, 'segment': mode != 'dumbbell'}
+                ctx, page, _ = mount(browser, SB_ROWS, mode, objects=objects, extra=extra)
+                try:
+                    m = page.evaluate(scrollbars.MEASURE)
+                    f = page.evaluate(FIT_JS)
+                    label = f'{mode} {w}x{h} pad {pad}'
+                    check(not m['problems'], f'{label}: {m["problems"][:3]}')
+                    check(f['overflowY'] == 'hidden', f'{label}: root overflow-y {f["overflowY"]}')
+                    shown = f['rows']
+                    if 0 < shown < len(SB_ROWS):
+                        seen['shed rows'] += 1
+                        left_out = [r['category'] for r in SB_ROWS[shown:]]
+                        check(f['notice'] and str(len(left_out)) in f['notice'], f'{label}: {shown} rows drawn, notice {f["notice"]!r}')
+                        for name in left_out:
+                            check(name in (f['noticeAria'] or '') and name in (f['noticeTip'] or ''), f'{label}: shed {name!r} not in notice tooltip/aria {f["noticeTip"]!r}')
+                    if f['viewBox']:
+                        seen['scaled'] += 1
+                    if f['titleState'] == 'line':
+                        seen['title line'] += 1
+                        check(f['titleTip'] == title, f'{label}: one-line title tooltip {f["titleTip"]!r}')
+                    if f['titleState'] == 'shed':
+                        seen['title shed'] += 1
+                        check(f['shedTitleTip'] == title or m['notEnough'] or shown == 0, f'{label}: shed title has no tooltip')
+                    if mode != 'dumbbell' and page.evaluate("!!document.querySelector('.nvt-data-notice[data-nvt-fit]')"):
+                        seen['notice fitted'] += 1
+                finally:
+                    ctx.close()
+    # Starvation rule with fitted rows (state classes: every row shown -> rows shed -> scaled). Padding yields
+    # when it would move the content to a worse state, and is honoured when the list sheds at any padding.
+    PAD_JS = "() => parseFloat(getComputedStyle(document.querySelector('#host .now-vs-then-scroll')).paddingTop)"
+    def probe(rows, w, h, pad):
+        objects = {'contentPadding': {'top': pad, 'right': pad, 'bottom': pad, 'left': pad}} if pad else {}
+        ctx, page, _ = mount(browser, rows, 'dumbbell', objects=objects, extra={'width': w, 'height': h})
+        try:
+            return page.evaluate(FIT_JS)['rows'], page.evaluate(PAD_JS), page.evaluate(
+                "() => document.querySelector('#host svg.now-vs-then-svg').getBoundingClientRect().height")
+        finally:
+            ctx.close()
+    few = SB_ROWS[:3]
+    _, _, natural = probe(few, 400, 1000, 0)
+    tight_h = int(natural) + 20  # all 3 rows fit at padding 0, not at 32 (needs natural + 64)
+    r0, p0, _ = probe(few, 400, tight_h, 0)
+    r32, p32, _ = probe(few, 400, tight_h, 32)
+    check(r0 == len(few) and r32 == len(few) and 0 < p32 < 32,
+          f'400x{tight_h}: rows {r0}/{r32} applied padding {p32} (padding must yield to keep every row)')
+    l0, _, _ = probe(SB_ROWS, 400, 240, 0)
+    l32, lp32, _ = probe(SB_ROWS, 400, 240, 32)
+    check(l0 < len(SB_ROWS) and lp32 == 32 and l32 <= l0,
+          f'400x240 long list: rows {l0}/{l32} applied padding {lp32} (shed at any padding: padding must be honoured)')
+    counts = {'yield': (tight_h, r32, p32), 'honour': (l0, l32, lp32)}
+    for k, v in seen.items():
+        check(v > 0, f'no case exercised {k!r} (test would be vacuous): {seen}')
+    print(f'   fitted cases: {seen}; padding yield (h, rows, applied) {counts["yield"]}; long list honoured (rows@0, rows@32, applied) {counts["honour"]}')
+
+
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
          ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12),
@@ -947,7 +1062,9 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T22', 'Fix C change text keeps its unit or an ellipsis', t22),
          ('T23', 'Percentage Change tooltip label, Tapered default', t23),
          ('T24', 'Fix F arrow headings never overlap', t24),
-         ('T25', 'Comet negatives use U+2212, dumbbell keeps the hyphen', t25)]
+         ('T25', 'Comet negatives use U+2212, dumbbell keeps the hyphen', t25),
+         ('T26', 'Many Rows: 4000 dumbbell rows drawn inside the budget', t26),
+         ('T27', 'no scroll range, nothing half drawn, shed content reachable', t27)]
 
 
 def main():
@@ -966,8 +1083,9 @@ def main():
                 print(f'PASS {tid} {name}')
                 results.append({'test': tid, 'name': name, 'result': 'PASS'})
                 passed += 1
-            except Exception as error:  # Failure or an unexpected error: both are test failures
-                print(f'FAIL {tid} {name}: {error}')
+            except Exception as error:  # Failure or an unexpected error: both fail; an error is tagged HARNESS-ERROR
+                tag = '' if isinstance(error, Failure) else f'HARNESS-ERROR {type(error).__name__}: '
+                print(f'FAIL {tid} {name}: {tag}{error}')
                 results.append({'test': tid, 'name': name, 'result': 'FAIL', 'reason': str(error)})
                 failed += 1
         browser.close()
