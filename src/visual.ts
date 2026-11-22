@@ -1165,10 +1165,9 @@ export class Visual implements IVisual {
         return this.pageInk;
     }
 
-    /** The shared forcedInk guard, unless Codex Theme > Keep report colours is on under a forced mode: then an
-     *  explicitly set colour (static swatch or conditional-formatting rule, hex or colour name; the two arrive on
-     *  the same field) is painted as set. An untouched default still takes the mode's ink. Callers keep high
-     *  contrast ahead of this. */
+    /** Under a forced mode an explicitly set colour (static swatch or conditional-formatting rule, hex or colour
+     *  name; the two arrive on the same field) is painted as set (owner rule 2026-11-21); an untouched default
+     *  takes the mode's ink through the shared forcedInk. Callers keep high contrast ahead of this. */
     private guardInk(userHex: string, modeDefaultHex: string, codex: ResolvedCodexTheme, isDefault: boolean): string {
         if (!isDefault && codex.mode !== "auto" && this.formattingSettings.codexTheme.keepsReportColours()) return userHex;
         return forcedInk(userHex, modeDefaultHex, codex, isDefault);
@@ -1271,7 +1270,7 @@ export class Visual implements IVisual {
 
         const codex = this.codex;
         const inkOverride = codex ? codex.mode !== "auto" : false;
-        // Codex Theme > Keep report colours: an explicitly set direction colour (static or rule) keeps its own
+        // Owner rule 2026-11-21: under a forced mode an explicitly set direction colour (static or rule) keeps its own
         // text ink under a forced mode instead of arming the readability guard.
         const keepColours = this.formattingSettings.codexTheme.keepsReportColours();
         const ink = (userHex: string, modeDefaultHex: string, sentinelHex: string): string =>
@@ -1763,7 +1762,7 @@ export class Visual implements IVisual {
         // accent rule (flare scope tints, "all" scope keeps the hue).
         const codex = this.codex;
         const inkOverride = codex ? codex.mode !== "auto" : false;
-        // Codex Theme > Keep report colours: an explicitly set direction colour (static or rule) keeps its own
+        // Owner rule 2026-11-21: under a forced mode an explicitly set direction colour (static or rule) keeps its own
         // text ink under a forced mode instead of arming the readability guard.
         const keepColours = this.formattingSettings.codexTheme.keepsReportColours();
         const flare = (hex: string): string => codex ? neonColorFor(hex, codex) : hex;
