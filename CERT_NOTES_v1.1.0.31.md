@@ -37,3 +37,19 @@ category labels, match v1.1.0.30 pixel for pixel (0 differing pixels) with ident
 
 - `npm audit fix` (brace-expansion advisory, devDependency only): `npm audit` reports 0 vulnerabilities.
 - No network calls, no `eval`, no `innerHTML` added. Production GUID unchanged.
+
+## Registered changes from certified 1.1.0.30 (Desktop-readiness check, 2026-11-22)
+
+Defects present in the certified release, fixed as registered changes. Neither changes a default
+render: the legacy control renders (4 variants x 30 cases) are byte-identical in DOM and PNG before
+and after these commits.
+
+- **Selection** (e65396d). Before: a row click cross-filtered with no visible cue, shift did not add,
+  and a click on empty space did not clear. Now the visual behaves like Power BI's own visuals.
+- **Currency** (6e3d148). Before: currency printed the Decimal Places setting (default 1, "$1.2M") with
+  no thousands separator. Now currency always prints 2 decimals, under display units too.
+
+## Release notes
+
+- Selecting a row now dims the others, ctrl or shift adds rows, and a click on empty space clears the selection.
+- Currency values always show 2 decimals, including with display units (for example $1.23M).
