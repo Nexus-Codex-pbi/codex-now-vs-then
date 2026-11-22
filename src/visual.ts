@@ -22,7 +22,8 @@ import ISandboxExtendedColorPalette = powerbi.extensibility.ISandboxExtendedColo
 import DataView = powerbi.DataView;
 
 import { VisualFormattingSettingsModel, alignSelfFor, textAlignFor, CONTENT_PADDING_MAX } from "./settings";
-import { formatValue, clamp } from "./utils";
+import { formatValue, unitScale, clamp } from "./utils";
+import { formatModelNumberInUnits } from "./shared/numberFormat";
 import {
     resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight, CATEGORY_CAP, cometMinus,
     CometContext, CometRow, RowColors, TextStyle,
@@ -1601,9 +1602,12 @@ export class Visual implements IVisual {
         if (format === "percent") return value.toFixed(decimals) + (difference ? " pp" : "%");
         const units = unitFor(String(comp.displayUnits.value?.value || "default"), format);
         if (format === "currency") {
-            const magnitude = formatValue(Math.abs(value), units, decimals);
-            const sign = value < 0 && parseFloat(magnitude) !== 0 ? "-" : "";
-            return sign + "$" + magnitude;
+            // Owner rule 2026-11-22: currency always prints 2 decimals, under display units too ("$1.23M"),
+            // through the shared formatter. The sign stays outside the symbol as before ("-$2.50K").
+            const { divisor, suffix } = unitScale(Math.abs(value), units);
+            const magnitude = formatModelNumberInUnits(Math.abs(value), "$#,0.00", divisor, suffix, this.host.locale);
+            const sign = value < 0 && /[1-9]/.test(magnitude) ? "-" : "";
+            return sign + magnitude;
         }
         return formatValue(value, units, decimals);
     }

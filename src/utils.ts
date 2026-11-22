@@ -54,6 +54,18 @@ export function formatValue(value: number, units: string = "auto", decimals: num
     return scaled.toFixed(decimals) + suffix;
 }
 
+/** The display unit formatValue applies to a magnitude: divisor and suffix ("K", "M", "B", or 1 and ""). */
+export function unitScale(abs: number, units: string = "auto"): { divisor: number; suffix: string } {
+    if (units === "auto") {
+        if (abs >= 1e9) return { divisor: 1e9, suffix: "B" };
+        if (abs >= 1e6) return { divisor: 1e6, suffix: "M" };
+        if (abs >= 1e3) return { divisor: 1e3, suffix: "K" };
+    } else if (units === "thousands") return { divisor: 1e3, suffix: "K" };
+    else if (units === "millions") return { divisor: 1e6, suffix: "M" };
+    else if (units === "billions") return { divisor: 1e9, suffix: "B" };
+    return { divisor: 1, suffix: "" };
+}
+
 /** Interpolate a colour between two hex colours at position t (0-1) */
 export function interpolateColor(color1: string, color2: string, t: number): string {
     const c1 = hexToRgb(color1);
