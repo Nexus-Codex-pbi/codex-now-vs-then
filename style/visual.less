@@ -9,13 +9,20 @@
 .now-vs-then-svg {
     display: block;
     font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    /* A shift-click adds a row to the selection; it must not also select the chart's text. */
+    user-select: none;
 }
 
 .metric-row {
     cursor: default;
 }
 
-.metric-row:focus {
+/* Keyboard focus only: a mouse click selects a row (the others dim) and draws no box. */
+.metric-row:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.metric-row:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: -2px;
 }

@@ -159,6 +159,8 @@ export interface CometContext {
     glow: (hex: string) => string;
     tooltip: ITooltipService;
     selection: ISelectionManager;
+    /** Row click / Enter / Space: select (ctrl, cmd or shift adds) and dim the other rows (the Visual's selectRow). */
+    selectRow: (id: ISelectionId, event: MouseEvent | KeyboardEvent) => void;
 }
 
 /** U+2212 MINUS SIGN. The Comet styles write negatives with it (Desktop fix round 1, 2d): the ASCII
@@ -309,13 +311,13 @@ function bindRowInteractions(ctx: CometContext, row: CometRow, y: number, rowH: 
     });
     g.on("click", function (event: MouseEvent) {
         if (rowRef.selectionId) {
-            selMgr.select(rowRef.selectionId, event.ctrlKey || event.metaKey);
+            ctx.selectRow(rowRef.selectionId, event);
         }
         event.stopPropagation();
     });
     g.on("keydown", function (event: KeyboardEvent) {
         if (event.key === "Enter" || event.key === " ") {
-            if (rowRef.selectionId) selMgr.select(rowRef.selectionId, event.ctrlKey || event.metaKey);
+            if (rowRef.selectionId) ctx.selectRow(rowRef.selectionId, event);
         } else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
             const bounds = this.getBoundingClientRect();
             selMgr.showContextMenu(rowRef.selectionId || {}, { x: bounds.x + 8, y: bounds.y + 8 });

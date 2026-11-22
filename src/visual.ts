@@ -256,6 +256,35 @@ export class Visual implements IVisual {
         event.stopPropagation();
     };
 
+    /** Selection as Power BI's own visuals behave (owner rule 2026-11-21): a click on empty space clears it. Row
+     *  clicks stop propagation, so only clicks outside every row reach this. */
+    private readonly emptyClickHandler = (event: MouseEvent): void => {
+        if (event.target instanceof Element && event.target.closest(".metric-row")) return;
+        event.stopPropagation();
+        this.selectionManager.clear().then(() => this.applySelectionDim([]));
+    };
+
+    /** A row click or Enter/Space: ctrl, cmd or shift adds to the selection; the dimming follows the result. */
+    private readonly selectRow = (id: ISelectionId, event: MouseEvent | KeyboardEvent): void => {
+        this.selectionManager.select(id, event.ctrlKey || event.metaKey || event.shiftKey)
+            .then(ids => this.applySelectionDim(ids as ISelectionId[]));
+    };
+
+    /** While a selection exists the selected rows draw at full strength and every other row dims, as Power BI's
+     *  own visuals do. Opacity only, so no colour is rewritten; high contrast dims less so a dimmed row stays
+     *  legible. With no selection the rows are left untouched. Runs after every render (an update equals a fresh
+     *  mount) and from the host's select callback (bookmarks, another visual clearing it). */
+    private applySelectionDim(ids?: ISelectionId[]): void {
+        const selected = ids ?? (this.selectionManager.getSelectionIds() as ISelectionId[]) ?? [];
+        const active = selected.length > 0;
+        const dimmed = this.isHighContrast ? "0.6" : "0.4";
+        this.svg?.selectAll<SVGGElement, MetricRow>(".metric-row").each(function (row) {
+            const on = !active || (!!row?.selectionId && selected.some(id => id.equals(row.selectionId)));
+            if (!on) this.style.opacity = dimmed;
+            else if (this.style.opacity) this.style.removeProperty("opacity");
+        });
+    }
+
     constructor(options: VisualConstructorOptions) {
 
         // NO FREE TIER — an unlicensed user gets the whole visual blocked.
@@ -299,6 +328,10 @@ export class Visual implements IVisual {
         // is required to cover right-clicks in empty padding (Policy 1180.2.5).
         this.target.addEventListener("contextmenu", this.contextMenuHandler);
         (this.scrollContainer.node() as HTMLElement).addEventListener("contextmenu", this.contextMenuHandler);
+        // Empty-space click clears the selection, on the same two elements for the same reason.
+        this.target.addEventListener("click", this.emptyClickHandler);
+        (this.scrollContainer.node() as HTMLElement).addEventListener("click", this.emptyClickHandler);
+        this.selectionManager.registerOnSelectCallback((ids: ISelectionId[]) => this.applySelectionDim(ids));
 
         // Internal title (rendered inside iframe so right-click on it
         // satisfies Policy 1180.2.5 — same shared-card approach as
@@ -735,6 +768,7 @@ export class Visual implements IVisual {
                 this.appendShedTitle();
             }
 
+            this.applySelectionDim();
             this.eventService.renderingFinished(options);
         } catch (e) {
             this.eventService.renderingFailed(options, String(e));
@@ -1520,6 +1554,7 @@ export class Visual implements IVisual {
                 : "none",
             tooltip: this.tooltipService,
             selection: this.selectionManager,
+            selectRow: this.selectRow,
         };
     }
 
@@ -2150,15 +2185,16 @@ export class Visual implements IVisual {
 
             // Cross-filter on click
             const selMgr = this.selectionManager;
+            const selectRow = this.selectRow;
             g.on("click", function (event: MouseEvent) {
                 if (rowRef.selectionId) {
-                    selMgr.select(rowRef.selectionId, event.ctrlKey || event.metaKey);
+                    selectRow(rowRef.selectionId, event);
                 }
                 event.stopPropagation();
             });
             g.on("keydown", function (event: KeyboardEvent) {
                 if (event.key === "Enter" || event.key === " ") {
-                    if (rowRef.selectionId) selMgr.select(rowRef.selectionId, event.ctrlKey || event.metaKey);
+                    if (rowRef.selectionId) selectRow(rowRef.selectionId, event);
                 } else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
                     const bounds = this.getBoundingClientRect();
                     selMgr.showContextMenu(rowRef.selectionId || {}, { x: bounds.x + 8, y: bounds.y + 8 });
@@ -2736,6 +2772,8 @@ export class Visual implements IVisual {
         this.previousData = "";
         this.target.removeEventListener("contextmenu", this.contextMenuHandler);
         this.scrollContainer.node()?.removeEventListener("contextmenu", this.contextMenuHandler);
+        this.target.removeEventListener("click", this.emptyClickHandler);
+        this.scrollContainer.node()?.removeEventListener("click", this.emptyClickHandler);
         this.svg.node()?.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
         this.removeRangeNotice();
         this.svg.selectAll("*").interrupt().on("mousemove mouseleave click keydown", null).remove();
