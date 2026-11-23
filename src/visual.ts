@@ -1423,7 +1423,10 @@ export class Visual implements IVisual {
             const zeroText = !pageDirections ? (this.forcedOff ? neutralMark : neutralColor) : neutralColor;
             const automaticZero = (inkOverride && !keepColours) || comp.neutralColor.value.value === "#5e5d5a";
             const badgeDir = noBaselineOnly ? neutralColor : printsZero ? zeroText : textDir;
-            const badgeSurface = compositeOver(badgeDir, 88, this.currentSurface);
+            // Arrow's pill fills at fill-opacity 0.14 (cometStyles.ts), so its ink is judged on that composite (86%
+            // transparent), not the dumbbell chip's 12% tint: judged on 12%, a negative pill under forced Light passed
+            // an ink that measured 4.36:1 on the pill actually drawn.
+            const badgeSurface = compositeOver(badgeDir, 86, this.currentSurface);
             const automaticBadge = noBaselineOnly ? comp.neutralColor.value.value === "#5e5d5a"
                 : printsZero ? automaticZero : automaticDirection;
             // The same ink rule against a given surface: the badge tint for Arrow's pill, the card

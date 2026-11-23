@@ -8,3 +8,4 @@
 - A value, change or currency amount of 1e21 or more (after display units) prints in exponent form ("1.0E+308", "$1.00E+308") instead of every digit, so a very large row still draws.
 - A change that prints as zero carries no sign and no up/down arrow ("0.0% $0K", not "+0.0% +$0K"), in the chart, tooltips and screen-reader labels.
 - A change that prints as zero also draws its change pill and change text in the neutral colour, as an unchanged row does, whatever its unrounded direction (a rise of $0.2 at thousands reads "0.0% $0K" in grey, not green); the Now and Then marks keep their direction colour.
+- Arrow comet style: on a light card (a light report, or a forced Light mode) the change pill's text is checked against the tinted pill actually drawn, so a decrease that measured 4.36:1 on its pill now prints in black (the pill keeps its colour).

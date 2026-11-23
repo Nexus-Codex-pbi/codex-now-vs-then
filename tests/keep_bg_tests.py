@@ -409,12 +409,6 @@ def k02(browser):
     check(not bad, f'Now value on Dark with the toggle on: {bad}')
 
 
-# Known and reported, not fixed in this round (pre-existing at fee724d, measured 2026-11-23): the Arrow change pill is
-# drawn at fill-opacity 0.14 while its automatic ink is judged on a 12% tint (compositeOver(badgeDir, 88, surface)), so
-# under forced Light a negative pill's magenta text measures 4.36:1 on the pill. Bounded so it cannot grow unseen.
-K03_KNOWN = {('arrow', 'light'): 4.3}
-
-
 @case('K03', 'Untouched defaults under Dark / Neon / Light take the mode ink: every text >= 4.5:1 on the forced surface; high contrast wins')
 def k03(browser):
     # Re-expected for the withdrawn Keep report colours (e2a41a1; owner ruling 2026-11-21), as pbiHeatmapMatrix 18f43ba
@@ -424,7 +418,7 @@ def k03(browser):
     # Forced Dark / Neon sit on a light page and Light on a dark page, so a default painted as the page would give it
     # fails. High contrast still wins over a forced mode with colours set.
     rig = Rig(browser, BUNDLE)
-    n, bad, lows, known = 0, [], [], []
+    n, bad, lows, lowest = 0, [], [], []
     try:
         for mark in MARKS:
             for mname, codex in FORCED.items():
@@ -442,10 +436,13 @@ def k03(browser):
                     continue
                 low = min(texts)
                 lows.append(round(low[0], 2))
-                if low[0] < 4.5 and (mark, mname) in K03_KNOWN and low[0] >= K03_KNOWN[(mark, mname)] \
-                        and re.fullmatch(r'[+\u2212]?[0-9.,]+%', low[1] or ''):
-                    known.append(f'{mark} {mname}: {low[1]!r} {low[2]} at {low[0]:.2f}:1')
-                elif low[0] < 4.5:
+                lowest.append(f'{mark} {mname}: {low[1]!r} {low[2]} at {low[0]:.2f}:1')
+                if mark == 'arrow':
+                    pills = [t for t in texts if re.fullmatch(r'[+\u2212]?[0-9.,]+%', t[1] or '')]
+                    if pills:
+                        p = min(pills)
+                        print(f'  K03 arrow {mname}: lowest change-pill text {p[1]!r} {p[2]} at {p[0]:.2f}:1')
+                if low[0] < 4.5:
                     bad.append(f'{mark} {mname} on a {page} page: {low[1]!r} {low[2]} at {low[0]:.2f}:1 on {g["bg"]}')
             rig.mount(render.deep_merge(render.deep_merge(MARKS[mark], COLOUR_SETS['set']), {'codexTheme': {'mode': 'dark'}}), 'hc')
             inks = set(rig.inks())
@@ -454,7 +451,7 @@ def k03(browser):
                 bad.append(f'hc {mark}: {inks}')
     finally:
         rig.close()
-    print(f'  K03 {n - len(bad)}/{n} hold; lowest text contrast per forced render: {lows}; known (K03_KNOWN): {known}')
+    print(f'  K03 {n - len(bad)}/{n} hold; lowest text contrast per forced render: {lows}; lowest overall: {min(lowest, key=lambda t: float(t.rsplit(" at ", 1)[1][:-2])) if lowest else None}')
     check(not bad, f'{bad[:6]}')
 
 
