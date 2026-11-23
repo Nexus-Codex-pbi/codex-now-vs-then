@@ -1210,6 +1210,28 @@ def t29(browser):
                 ctx.close()
 
 
+SIGNED_ZERO_ROWS = [{'category': 'Down a hair', 'then': 1000, 'now': 999.99999},
+                    {'category': 'Small number', 'then': 0.5, 'now': -0.001}]
+SIGNED_ZERO_JS = r"""() => [...document.querySelectorAll('#host text, #host [aria-label]')]
+    .map(e => e.tagName.toLowerCase() === 'text' ? e.textContent : e.getAttribute('aria-label'))"""
+
+
+def t30(browser):
+    # A value that rounds to zero prints "0.0", never "-0.0" (hyphen or U+2212), in every style's text and
+    # aria-labels. Fails on 7bce364 (pre-shared-formatter): "Change -0.0% -0.0", "Now -0.0".
+    objects = {'comparisonSettings': {'valueFormat': 'number', 'decimalPlaces': 1, 'varianceFormat': 'both'}}
+    for mode in ('dumbbell', 'tapered', 'arrow', 'trail'):
+        ctx, page, errors = mount(browser, SIGNED_ZERO_ROWS, mode, objects=objects)
+        try:
+            check(not errors, f'{mode}: page errors {errors[:2]}')
+            texts = [t for t in page.evaluate(SIGNED_ZERO_JS) if t]
+            bad = [t for t in texts if re.search('[-−]0\\.0(?![0-9]*[1-9])', t)]
+            check(not bad, f'{mode}: signed zero printed: {bad[:3]}')
+            check(any('0.0' in t for t in texts), f'{mode}: no zero value printed at all: {texts[:6]}')
+        finally:
+            ctx.close()
+
+
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
          ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12),
@@ -1224,7 +1246,8 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T26', 'Many Rows: 4000 dumbbell rows drawn inside the budget', t26),
          ('T27', 'rows scroll, chrome never does, nothing half drawn, shed chrome reachable', t27),
          ('T28', 'Many Rows: 4000 rows per Comet style drawn inside the budget', t28),
-         ('T29', 'batched category fit is the longest prefix that fits', t29)]
+         ('T29', 'batched category fit is the longest prefix that fits', t29),
+         ('T30', 'a value that rounds to zero never prints a signed zero', t30)]
 
 
 def main():
