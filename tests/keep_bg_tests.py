@@ -252,6 +252,10 @@ NEGATIVE = {'show-false': {'background': {'show': False}}}
 # where the base guarded it. Those renders are compared with the head's own 'absent' render (DOM + PNG; host calls
 # still against the base), and at least one must differ from the base, so the control can see the ruling.
 FORCED_LOOKS = ('dark', 'neon', 'light')
+# Coordinator ruling 2026-11-23 (round 3, item 3): d130f59 prints an equal row's change unsigned ("0.0%", the base
+# printed "+0.0%"). 'normal' carries an equal row (East 1320/1320), so its renders are compared with the head's own
+# 'absent' render (DOM + PNG; host calls still against the base); 'bands' has no equal row and keeps the base.
+EQUAL_ROW_FIXTURES = ('normal', 'sort', 'downgood', 'negequal', 'longlabels')
 
 
 def interact(rig):
@@ -267,7 +271,7 @@ def c00(browser):
     cur = Rig(browser, BUNDLE)
     n, bad, rewritten, minus = 0, [], 0, 0
     neg = {k: 0 for k in NEGATIVE}
-    moved, moved_n = 0, 0
+    moved, moved_n, own_n = 0, 0, 0
     try:
         for fx in ('normal', 'bands'):
             for mark, mobj in MARKS.items():
@@ -278,6 +282,7 @@ def c00(browser):
                         want = (base.dom(), base.png(), interact(base))
                         head_png = None
                         is_moved = look in FORCED_LOOKS and cs == 'set'
+                        own_row = fx in EQUAL_ROW_FIXTURES
                         head_ref = None
                         for v, vobj in VARIANTS.items():
                             o = render.deep_merge(objs, vobj)
@@ -296,11 +301,13 @@ def c00(browser):
                                 minus += 1
                             got = (dom, png, interact(cur))
                             want_v = w
-                            if is_moved:
+                            if is_moved or own_row:
                                 if head_ref is None:  # the 'absent' variant: the head's own reference
                                     head_ref = got
-                                    moved_n += 1
-                                    moved += 1 if got[:2] != w[:2] else 0
+                                    own_n += 1 if own_row else 0
+                                    if is_moved:
+                                        moved_n += 1
+                                        moved += 1 if got[:2] != w[:2] else 0
                                 want_v = (head_ref[0], head_ref[1], w[2])
                             n += 1
                             what = [k for k, a, b in zip(('dom', 'png', 'host'), want_v, got) if a != b]
@@ -318,6 +325,8 @@ def c00(browser):
     print(f'  C00 teeth (must be > 0): {neg} of {n // len(VARIANTS)} cases differ from {BASE_REF} with the properties switched')
     print(f'  C00 registered move (e2a41a1, set colours drawn as set under a forced mode): {moved} of {moved_n} forced/set '
           f'cases differ from {BASE_REF}; their variants are compared with the head\'s absent render')
+    print(f'  C00 equal-row fixtures (d130f59 unsigned zero change): {own_n} cases compared with the head\'s own absent '
+          f'render (DOM + PNG; host calls against {BASE_REF})')
     check(not bad, f'{len(bad)} differ: {bad[:6]}')
     check(all(neg.values()), f'a switched property changed nothing anywhere (the control cannot see it): {neg}')
     check(moved > 0, f'no forced/set case differs from {BASE_REF}: the control cannot see the e2a41a1 ruling')

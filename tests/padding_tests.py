@@ -120,6 +120,10 @@ def near(a, b, tol=0.01):
     return abs(a - b) <= tol
 
 
+# d130f59: an equal row's change prints unsigned; these fixtures carry an equal row (P01 re-expects them, round 3 item 3)
+EQUAL_ROW_FIXTURES = ('normal', 'sort', 'downgood', 'negequal', 'longlabels')
+
+
 # ── P01 (T1): absent == pre-change head, DOM and PNG, every fixture / mode / size / theme ──
 def base_bundle():
     out = render.OUT_ROOT / 'padding-base'
@@ -147,9 +151,11 @@ def p01(browser):
     out = render.OUT_ROOT / 'p01'
     head_ref, moved = {}, set()
     compared, differ, rewritten, minus_dom = 0, [], 0, 0
+    own_ref, own_compared = {}, 0
     for mode, mobj in MODES.items():
         for name, fx, theme, vp in render.case_matrix(render.BASELINE_FIXTURES, 'comet'):
             case = f'{mode}__{name}'
+            equal_row = fx in EQUAL_ROW_FIXTURES
             ref = render.render_case(browser, base, case, FIX[fx], theme, vp, mobj, out / 'base')
             check(not ref.get('exception'), f'{case}: base render exception {ref.get("exception")}')
             for vname, vobj in variants.items():
@@ -159,7 +165,13 @@ def p01(browser):
                 dom, n = legacy_deltas.apply((out / vname / 'dom' / f'{case}.txt').read_text())
                 rewritten += 1 if n else 0
                 dom_sha, dom_ref, png_ref = hashlib.sha256(dom.encode()).hexdigest(), ref['domSha256'], ref['pngSha256']
-                if mode != 'dumbbell' and '\u2212' in dom:
+                if equal_row:
+                    # Coordinator ruling 2026-11-23 (round 3, item 3): d130f59 prints an equal row's change unsigned
+                    # ("0.0%"), the base printed "+0.0%". For the five fixtures carrying an equal row the reference is
+                    # the head's own absent render (DOM + PNG); every other fixture keeps the base expectation.
+                    own_compared += 1
+                    dom_ref, png_ref = own_ref.setdefault(case, (dom_sha, cur['pngSha256']))
+                elif mode != 'dumbbell' and '\u2212' in dom:
                     # Desktop round 1 item 1 (comet only): negatives use U+2212; the base predates it. The DOM is
                     # compared with U+2212 read back as '-'; the PNG (glyphs differ) against the head's own absent
                     # render. Where U+2212's extra width moved text / column / gridline geometry, the read-back DOM
@@ -178,7 +190,8 @@ def p01(browser):
     print(f'  P01 compared {compared} renders against {BASE_REF} (DOM sha256 + PNG sha256): {compared - len(differ)} identical; '
           f'registered deltas {list(legacy_deltas.DELTAS)} applied in {rewritten}/{compared}; '
           f'comet renders carrying U+2212: {minus_dom}, of which geometry moved by the wider glyph (compared to head absent only): '
-          f'{len(moved)} cases {sorted(moved)[:6]}')
+          f'{len(moved)} cases {sorted(moved)[:6]}; equal-row fixtures {list(EQUAL_ROW_FIXTURES)} compared with the head\'s own '
+          f'absent render: {own_compared} renders ({len(own_ref)} cases)')
     check(not differ, f'{len(differ)} differ, first: {differ[:5]}')
 
 
