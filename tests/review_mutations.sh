@@ -92,7 +92,7 @@ mutsb() {
 mutsb f3-certified-width-ignored $V 'const certifiedChart = cw === null' 'const certifiedChart = true || cw === null'
 mutsb f3-certified-width-without-main-scrollbar $V 'this.svg.attr("width", 0).attr("height", fullHeight());' 'this.svg.attr("width", 0).attr("height", 0);'
 # Finding 2: a zero-height drawing keeps the fallback's accessible explanation.
-mutsb f3-zero-height-fallback-no-title $V 'this.svg.append("title").text(FALLBACK_TITLE);' 'void FALLBACK_TITLE;'
+mutsb f3-zero-height-fallback-no-title $V 'this.svg.append("title").text(enlargeText(rows.length)); // the fallback'"'"'s accessible name' 'void enlargeText;'
 # Finding 1: the fallback is sized and judged at its settled width, and the scroll range costs padding.
 mutsb f3-fallback-not-sized-in-render $V 'if (!result.drawn) this.sizeFallback(sc);' 'if (!result.drawn) void sc;'
 mutsb f3-score-ignores-fallback-scroll $V '+ (state.scrolls ? 2 : 0) +' '+'

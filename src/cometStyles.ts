@@ -484,7 +484,7 @@ export function enlargeText(n: number): string {
 
 /** The "not enough space" fallback, same wording and conditions as the dumbbell. */
 function notEnoughSpace(ctx: CometContext, clientHeightFree: number): false {
-    ctx.svg.append("title").text("Not enough space to show comparison");
+    ctx.svg.append("title").text(enlargeText(ctx.rows.length));
     if (ctx.width >= 180 && clientHeightFree >= 24) {
         ctx.svg.append("text").attr("x", ctx.width / 2).attr("y", 18)
             .attr("text-anchor", "middle").attr("font-size", "12px")

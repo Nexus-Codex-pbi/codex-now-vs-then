@@ -92,7 +92,7 @@ GEOM = """() => {
     root: { padding: rcs.padding, margin: rcs.margin, w: root.getBoundingClientRect().width, h: root.getBoundingClientRect().height },
     scRect: { left: r.left, top: r.top, w: r.width, h: r.height },
     painted, rows: svg.querySelectorAll('g.metric-row').length,
-    notEnough: Array.from(svg.querySelectorAll('title')).some(t => /Not enough space/.test(t.textContent)),
+    notEnough: Array.from(svg.querySelectorAll('title')).some(t => /Not enough space|Enlarge to see/.test(t.textContent)),
     // content state: every text element by class and place, except the axis tick labels, whose count
     // follows the available width at any size (thinned ticks are reflow, not a content state)
     texts: Array.from(svg.querySelectorAll('text')).filter(t => !t.classList.contains('axis-tick-label')).map(t => (t.getAttribute('class') || '') + '|' + (t.closest('.metric-row') ? 'row' : 'top')).sort(),

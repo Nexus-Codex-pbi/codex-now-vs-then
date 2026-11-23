@@ -84,7 +84,6 @@ function scalePadding(p: ContentPadding, step: number): ContentPadding {
 interface ContentState { rendered: boolean; level: number; fallbackText: boolean; scrolls: boolean }
 
 /** The fallback's accessible explanation (both renderers write the same SVG title). */
-const FALLBACK_TITLE = "Not enough space to show comparison";
 
 /** Fit state for the starvation rule (added to a renderer's layout level, kept below the 1e6
  *  fallback): drawn below the minimum and scaled down is worse than drawn at its own size, so padding
@@ -684,7 +683,7 @@ export class Visual implements IVisual {
                 } else {
                     // Not one row fits, or no height at all is left for the drawing (review 2, finding 2): the
                     // fallback still carries its accessible explanation, as both renderers write it.
-                    this.svg.append("title").text(FALLBACK_TITLE);
+                    this.svg.append("title").text(enlargeText(rows.length)); // the fallback's accessible name
                     result = { drawn: false, level: 0 };
                 }
                 const fitted = [this.titleEl, ...this.notices()].some(el => el.hasAttribute("data-nvt-fit"));
@@ -2050,7 +2049,7 @@ export class Visual implements IVisual {
         const certifiedChart = cw === null
             || (cw - margin.right - badgeWidth) - (margin.left + Math.min(cw * 0.25, 160)) >= minChart;
         if (chartWidth < minChart || !certifiedChart) {
-            this.svg.append("title").text("Not enough space to show comparison");
+            this.svg.append("title").text(enlargeText(rows.length));
             if (width >= 180 && this.contentFreeHeight() >= 24) {
                 this.svg.append("text").attr("x", width / 2).attr("y", 18)
                     .attr("text-anchor", "middle").attr("font-size", "12px")

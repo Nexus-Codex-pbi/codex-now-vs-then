@@ -131,7 +131,7 @@ MEASURE = r"""() => {
     const cap = svg.querySelector('.x-axis-title');
     if (cap) { const b = cap.getBoundingClientRect(); caption = b.bottom <= box.b + tol ? 'whole' : 'below'; }
   }
-  const notEnough = !!svg && Array.from(svg.querySelectorAll('title')).some(t => /Not enough space/.test(t.textContent));
+  const notEnough = !!svg && Array.from(svg.querySelectorAll('title')).some(t => /Not enough space|Enlarge to see/.test(t.textContent));
   return {problems: out, compat: document.compatMode, maxGutter, notEnough, rows: rows.length, rowScroll, caption,
           rowExcess: Number.isFinite(rowExcess) ? rowExcess : null,
           titleState: !title || getComputedStyle(title).display === 'none' ? 'off' : (title.dataset.nvtShed === 'true' ? 'shed' : (title.dataset.nvtFit || 'full')),
@@ -324,7 +324,8 @@ REVIEW_ROWS = (1, 7, 40, 400)
 REVIEW_PADS = (0, 8, 32)
 LOOKS = {'light': '#ffffff', 'dark': '#101020', 'hc': '#000000'}
 MAIN_REF = '12d4e28'
-FALLBACK_TITLE = 'Not enough space to show comparison'
+# Round 7: the fallback's svg title is the Enlarge wording; certified main still writes Not enough space.
+FALLBACK_TITLE = r'Not enough space|Enlarge to see'
 
 REVIEW_EXTRA = r"""() => {
   const host = document.getElementById('host');
@@ -344,7 +345,7 @@ REVIEW_EXTRA = r"""() => {
     if (e.scrollHeight > e.clientHeight || e.scrollWidth > e.clientWidth)
       ranges.push(`${e.id ? '#' + e.id : e.tagName.toLowerCase()} ${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight}`);
   const svg = root && root.querySelector('svg.now-vs-then-svg');
-  const fallback = !!svg && Array.from(svg.querySelectorAll('title')).some(t => t.textContent === '""" + FALLBACK_TITLE + r"""');
+  const fallback = !!svg && Array.from(svg.querySelectorAll('title')).some(t => /""" + FALLBACK_TITLE + r"""/.test(t.textContent));
   return {ranges, fallback, drawn: root ? root.querySelectorAll('.metric-row').length : 0};
 }"""
 
