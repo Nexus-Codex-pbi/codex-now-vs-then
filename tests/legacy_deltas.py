@@ -32,6 +32,43 @@ CASE_DELTAS = {
 }
 
 
+# C00 case deltas (keep_bg_tests.py, against d8742a2). Each names the exact C00 cases (fixture, mark, look, colour
+# set, variant) and the ONE attribute it accepts: on the lines whose class holds the named class, that attribute's
+# value is masked on BOTH sides; every other line and every other attribute must still equal the base, and a
+# registered case whose DOM comes out identical without the mask fails ("registered but identical").
+_C00_VARIANTS = ('absent', 'keep-false', 'show-true', 'both', 'stale-keep-true')
+C00_CASE_DELTAS = {
+    'arrow-light-pill-ink': (
+        '7bda9bc (coordinator ruling 2026-11-23, round 5 item 1): arrow light-card pill ink judged on the 0.14 pill. '
+        'On a light card the Arrow change pill text is checked against the 0.14-opacity pill it is drawn on, so the '
+        'magenta decrease ink (#c81d6b, 4.36:1 there) falls back to black. Only the nvt-pill-text fill may move.',
+        tuple(('bands', 'arrow', look, 'none', v) for look in ('auto-light', 'light') for v in _C00_VARIANTS),
+        'nvt-pill-text', 'fill'),
+}
+
+
+def c00_registered(key):
+    """Names of the C00 case deltas registered for one (fixture, mark, look, colour set, variant) case."""
+    return [name for name, (_, cases, _, _) in C00_CASE_DELTAS.items() if key in cases]
+
+
+def c00_mask(text, names):
+    """Mask the accepted attribute on the accepted lines; returns (text, masked attribute count)."""
+    count = 0
+    for name in names:
+        _, _, cls, attr = C00_CASE_DELTAS[name]
+        line_re = re.compile(r'(?m)^.*\bclass="[^"]*\b' + re.escape(cls) + r'\b[^"]*".*$')
+        attr_re = re.compile(r'(?<=\s)' + re.escape(attr) + r'="[^"]*"')
+
+        def one(m):
+            nonlocal count
+            new, n = attr_re.subn(f'{attr}="@{name}"', m.group(0))
+            count += n
+            return new
+        text = line_re.sub(one, text)
+    return text, count
+
+
 def apply(text, names=tuple(DELTAS)):
     """Rewrite head DOM text with the named deltas; returns (text, number of substitutions)."""
     count = 0

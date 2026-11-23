@@ -273,6 +273,8 @@ def c00(browser):
     n, bad, rewritten, minus = 0, [], 0, 0
     neg = {k: 0 for k in NEGATIVE}
     moved, moved_n, own_n = 0, 0, 0
+    reg = {name: [0, 0, 0] for name in legacy_deltas.C00_CASE_DELTAS}  # cases, differed unmasked, plants flagged
+    reg_bad = []
     try:
         for fx in ('normal', 'bands'):
             for mark, mobj in MARKS.items():
@@ -310,6 +312,23 @@ def c00(browser):
                                         moved_n += 1
                                         moved += 1 if got[:2] != w[:2] else 0
                                 want_v = (head_ref[0], head_ref[1], w[2])
+                            names = legacy_deltas.c00_registered((fx, mark, look, cs, v))
+                            if names:
+                                # registered C00 case delta: only the named attribute on the named lines may move
+                                raw_differs = got[0] != want_v[0]
+                                head_m, hits = legacy_deltas.c00_mask(got[0], names)
+                                base_m, _ = legacy_deltas.c00_mask(want_v[0], names)
+                                # plant: the same case with one more attribute moved on a masked line must be flagged
+                                plant = re.sub(r'(class="[^"]*nvt-pill-text[^"]*"[^\n]*?) x="', r'\1 x="9', got[0], count=1)
+                                plant_m, _ = legacy_deltas.c00_mask(plant, names)
+                                for name in names:
+                                    reg[name][0] += 1
+                                    reg[name][1] += 1 if raw_differs else 0
+                                    reg[name][2] += 1 if (plant != got[0] and plant_m != base_m) else 0
+                                if not raw_differs or not hits:
+                                    reg_bad.append(f'{fx}/{mark}/{look}/{cs}/{v}: registered but identical')
+                                got = (head_m, got[1], got[2])
+                                want_v = (base_m, want_v[1], want_v[2])
                             n += 1
                             what = [k for k, a, b in zip(('dom', 'png', 'host'), want_v, got) if a != b]
                             if what:
@@ -328,7 +347,14 @@ def c00(browser):
           f'cases differ from {BASE_REF}; their variants are compared with the head\'s absent render')
     print(f'  C00 equal-row fixtures (d130f59 unsigned zero change): {own_n} cases compared with the head\'s own absent '
           f'render (DOM + PNG; host calls against {BASE_REF})')
+    for name, (c, d, p) in reg.items():
+        print(f'  C00 registered case delta {name!r} ({legacy_deltas.C00_CASE_DELTAS[name][2]} '
+              f'{legacy_deltas.C00_CASE_DELTAS[name][3]} only): {c} cases, {d} differ unmasked, '
+              f'plant (one more attribute moved) flagged in {p}/{c}')
     check(not bad, f'{len(bad)} differ: {bad[:6]}')
+    check(not reg_bad, f'{reg_bad[:6]}')
+    check(all(c == len(legacy_deltas.C00_CASE_DELTAS[name][1]) and p == c for name, (c, d, p) in reg.items()),
+          f'a registered C00 case delta was not exercised in full or its plant passed: {reg}')
     check(all(neg.values()), f'a switched property changed nothing anywhere (the control cannot see it): {neg}')
     check(moved > 0, f'no forced/set case differs from {BASE_REF}: the control cannot see the e2a41a1 ruling')
 
