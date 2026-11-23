@@ -14,14 +14,13 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 ADDED = {
-    ('codexTheme', 'keepReportColours'): {
-        'displayName': 'Keep report colours',
-        'description': 'In Dark, Light and Neon modes, keep every colour set in this report (including conditional '
-                       'formatting) instead of replacing low-contrast ones',
-        'type': {'bool': True}},
     ('background', 'show'): {'displayName': 'Show Background', 'type': {'bool': True}},
 }
-# Teeth: --only codexTheme.keepReportColours checks one addition (the other must then show as a difference).
+# Withdrawn on this branch before certification: must be absent here. codexTheme.keepReportColours left in e2a41a1
+# (owner, Neil 2026-11-21: "Keep report colours wasn't what the setting was before we started this work. It was
+# simply what colours to apply the neon highlights."); re-expected as pbiHeatmapMatrix 18f43ba did.
+WITHDRAWN = [('codexTheme', 'keepReportColours')]
+# Teeth: --only some.other.prop checks no addition, so background.show must then show as a difference.
 _only = {tuple(k.split('.')) for k in sys.argv[sys.argv.index('--only') + 1].split(',')} if '--only' in sys.argv else None
 
 
@@ -59,11 +58,14 @@ def main():
         if json.dumps(got) != json.dumps(load(json.dumps(want))):
             bad.append(f'{obj}.{prop} = {json.dumps(got)}')
         c_props[:] = [p for p in c_props if p[0] != prop]
+    for obj, prop in WITHDRAWN:
+        if get(get(get(get(cur, 'objects'), obj) or [], 'properties') or [], prop) is not None:
+            bad.append(f'{obj}.{prop} is back (withdrawn in e2a41a1)')
     same = json.dumps(base) == json.dumps(cur)
     if not same:
         bad.append('capabilities differ beyond the listed additions (content or key order)')
     n_obj = len(get(cur, 'objects'))
-    print(f'SCHEMA vs {ref}: {len(added)} added properties checked; objects {n_obj}; '
+    print(f'SCHEMA vs {ref}: {len(added)} added properties checked; {len(WITHDRAWN)} withdrawn absent; objects {n_obj}; '
           f'identical after removing them (order included): {same}')
     for line in bad:
         print('  BAD', line)

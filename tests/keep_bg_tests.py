@@ -18,8 +18,10 @@ marks, corner brackets, neon glow (B01). Keep report colours also keeps a report
 
 C00 builds $KB_BASE_REF (default d8742a2, the head this work started from) in a temporary worktree under
 $NVT_OUT/kb-base (removed afterwards) unless that bundle already exists, and requires DOM, PNG and host receipts
-identical to it with the two properties absent, explicitly false / true, and both.
-C00 also switches the properties the other way (keep true, show false) and requires differences (teeth).
+identical to it with the properties absent, show true, a stale keepReportColours (false or true: withdrawn in
+e2a41a1, owner ruling 2026-11-21, so ignored), and both; with Dark / Neon / Light forced an explicitly set colour
+draws as set since e2a41a1, so those cases are compared with the head's own absent render and must differ from base.
+C00 also switches Show Background off and requires differences (teeth).
 Each case prints `PASS Xnn` or `FAIL Xnn <reason>`; the last line is `N passed, M failed`; exit 1 on failure.
 """
 import itertools
@@ -236,11 +238,20 @@ COLOUR_SETS = {
             'background': {'backgroundColor': solid('#123456'), 'transparency': 0},
             'visualBorder': {'show': True}},
 }
+# Keep report colours was withdrawn (e2a41a1; owner, Neil 2026-11-21: "Keep report colours wasn't what the setting
+# was before we started this work. It was simply what colours to apply the neon highlights."). A value saved by a
+# branch build is now ignored, so a stale keepReportColours, false or true, must leave the render identical
+# (re-expected as pbiHeatmapMatrix 18f43ba did): 'keep-true' moved from the teeth into the variants.
 VARIANTS = {'absent': {}, 'keep-false': {'codexTheme': {'keepReportColours': False}},
             'show-true': {'background': {'show': True}},
-            'both': {'codexTheme': {'keepReportColours': False}, 'background': {'show': True}}}
-# Teeth: the same comparison with the properties switched the other way must find differences.
-NEGATIVE = {'keep-true': {'codexTheme': {'keepReportColours': True}}, 'show-false': {'background': {'show': False}}}
+            'both': {'codexTheme': {'keepReportColours': False}, 'background': {'show': True}},
+            'stale-keep-true': {'codexTheme': {'keepReportColours': True}}}
+# Teeth: the same comparison with Show Background switched the other way must find differences.
+NEGATIVE = {'show-false': {'background': {'show': False}}}
+# Registered move (e2a41a1, same ruling): with Dark / Neon / Light forced, an explicitly set colour draws as set,
+# where the base guarded it. Those renders are compared with the head's own 'absent' render (DOM + PNG; host calls
+# still against the base), and at least one must differ from the base, so the control can see the ruling.
+FORCED_LOOKS = ('dark', 'neon', 'light')
 
 
 def interact(rig):
@@ -250,12 +261,13 @@ def interact(rig):
     return rig.page.evaluate(RECEIPTS)
 
 
-@case('C00', 'CONTROL: properties absent / keepReportColours false / show true / both = the head, DOM + PNG + host calls')
+@case('C00', 'CONTROL: properties absent / stale keepReportColours / show true / both = the head, DOM + PNG + host calls')
 def c00(browser):
     base = Rig(browser, build_base())
     cur = Rig(browser, BUNDLE)
     n, bad, rewritten, minus = 0, [], 0, 0
     neg = {k: 0 for k in NEGATIVE}
+    moved, moved_n = 0, 0
     try:
         for fx in ('normal', 'bands'):
             for mark, mobj in MARKS.items():
@@ -265,6 +277,8 @@ def c00(browser):
                         base.mount(objs, theme, rows=FIX[fx])
                         want = (base.dom(), base.png(), interact(base))
                         head_png = None
+                        is_moved = look in FORCED_LOOKS and cs == 'set'
+                        head_ref = None
                         for v, vobj in VARIANTS.items():
                             o = render.deep_merge(objs, vobj)
                             cur.mount(o, theme, rows=FIX[fx])
@@ -282,6 +296,12 @@ def c00(browser):
                                 minus += 1
                             got = (dom, png, interact(cur))
                             want_v = w
+                            if is_moved:
+                                if head_ref is None:  # the 'absent' variant: the head's own reference
+                                    head_ref = got
+                                    moved_n += 1
+                                    moved += 1 if got[:2] != w[:2] else 0
+                                want_v = (head_ref[0], head_ref[1], w[2])
                             n += 1
                             what = [k for k, a, b in zip(('dom', 'png', 'host'), want_v, got) if a != b]
                             if what:
@@ -296,8 +316,11 @@ def c00(browser):
     print(f'  C00 {n - len(bad)}/{n} identical to {BASE_REF} (2 fixtures x 4 marks x 6 looks x 2 colour sets x 4 variants); '
           f'registered deltas {list(legacy_deltas.DELTAS)} applied in {rewritten}/{n}; comet renders with U+2212 read back: {minus}')
     print(f'  C00 teeth (must be > 0): {neg} of {n // len(VARIANTS)} cases differ from {BASE_REF} with the properties switched')
+    print(f'  C00 registered move (e2a41a1, set colours drawn as set under a forced mode): {moved} of {moved_n} forced/set '
+          f'cases differ from {BASE_REF}; their variants are compared with the head\'s absent render')
     check(not bad, f'{len(bad)} differ: {bad[:6]}')
     check(all(neg.values()), f'a switched property changed nothing anywhere (the control cannot see it): {neg}')
+    check(moved > 0, f'no forced/set case differs from {BASE_REF}: the control cannot see the e2a41a1 ruling')
 
 
 # ─── K: Keep report colours ────────────────────────────────────────────────────────────────────────────────────────
