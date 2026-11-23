@@ -482,14 +482,10 @@ export function enlargeText(n: number): string {
     return `Enlarge to see ${n} ${n === 1 ? "row" : "rows"}`;
 }
 
-/** The "not enough space" fallback, same wording and conditions as the dumbbell. */
+/** The fallback when the body cannot draw, as the dumbbell's. Round 7: one presentation; the renderer writes only
+ *  the accessible name, and the caller draws the visible message (drawEnlargeMessage) the same at every size. */
 function notEnoughSpace(ctx: CometContext, clientHeightFree: number): false {
     ctx.svg.append("title").text(enlargeText(ctx.rows.length));
-    if (ctx.width >= 180 && clientHeightFree >= 24) {
-        ctx.svg.append("text").attr("x", ctx.width / 2).attr("y", 18)
-            .attr("text-anchor", "middle").attr("font-size", "12px")
-            .attr("fill", ctx.hc.active ? ctx.hc.color : ctx.val.color).text(enlargeText(ctx.rows.length));
-    }
     return false;
 }
 

@@ -2049,12 +2049,9 @@ export class Visual implements IVisual {
         const certifiedChart = cw === null
             || (cw - margin.right - badgeWidth) - (margin.left + Math.min(cw * 0.25, 160)) >= minChart;
         if (chartWidth < minChart || !certifiedChart) {
+            // Round 7: one presentation. The visible message is drawn by the caller (drawEnlargeMessage: centred,
+            // mode ink, title one line), the same at every size; the renderer writes only the accessible name.
             this.svg.append("title").text(enlargeText(rows.length));
-            if (width >= 180 && this.contentFreeHeight() >= 24) {
-                this.svg.append("text").attr("x", width / 2).attr("y", 18)
-                    .attr("text-anchor", "middle").attr("font-size", "12px")
-                    .attr("fill", valColor).text(enlargeText(rows.length));
-            }
             return false;
         }
 
