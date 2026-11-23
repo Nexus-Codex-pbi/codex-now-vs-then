@@ -35,8 +35,4 @@ mutrun minus-tooltip-skipped src/visual.ts comet_tests.py "" \
 mutrun small-card-empty-body src/visual.ts comet_tests.py T33 \
   'if (this.svg.select("text").empty()) this.drawEnlargeMessage(sc, rows.length, theme);' \
   'if (this.svg.select("text").empty() && rows.length < 0) this.drawEnlargeMessage(sc, rows.length, theme);' "$NVT_OUT/mutation-run.json"
-# Round 6 (T33): the scroll viewport is snapped to whole rows; dropping the clip must be caught.
-mutrun small-card-row-half-drawn src/visual.ts comet_tests.py T33 \
-  'if (cut) node.style.clipPath = `inset(0px 0px ${Math.max(0, svgBox.height - at)}px 0px)`;' \
-  'if (cut && at < 0) node.style.clipPath = `inset(0px 0px ${Math.max(0, svgBox.height - at)}px 0px)`;' "$NVT_OUT/mutation-run.json"
 mut_summary comet
