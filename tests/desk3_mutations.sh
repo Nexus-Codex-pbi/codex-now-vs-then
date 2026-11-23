@@ -15,4 +15,6 @@ mutrun dumbbell-no-narrowing src/visual.ts desk3_cases.py D1__dumbbell__300x200 
 mutrun arrow-no-narrow-step src/cometStyles.ts desk3_cases.py D1__arrow__260x180 \
   'now: !ctx.showBadge, min: MIN_CHART_NARROW }' 'now: !ctx.showBadge, min: MIN_CHART }' "$R"
 # Fix 2: the title is shed only when the title and one row cannot both fit (D2 Arrow).
+mutrun title-shed-with-room src/visual.ts desk3_cases.py D2__arrow__300x200 \
+  '+ oneRow() <= inner + 0.5) return true;' '+ oneRow() <= -1) return true;' "$R"
 mut_summary desk3

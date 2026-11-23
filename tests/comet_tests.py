@@ -1026,8 +1026,9 @@ def t27(browser):
                     finally:
                         ctx.close()
     # The Desktop 5b case by name (sample report settings, 300x200, 7 rows; 5b is the Dev visual, Tapered):
-    # every row fits, so no scrollbar; the caption is whole or shed. Arrow cannot draw at 300 px (Not enough
-    # space): nothing is gained by yielding chrome there, so the title stays as fitChrome left it (full).
+    # every row fits, so no scrollbar; the caption is whole or shed. Arrow (Desktop round 3, coordinator call,
+    # re-expected from round 7's title drop): it draws its rows at 300 px (round 7's fourth step), keeps its title on
+    # one line (never shed: the title and one row fit) and the rows scroll.
     for mode in ('tapered', 'arrow'):
         cfg = scrollbars.sample_config(mode, 300, 200, SB_ROWS)
         ctx, page, _ = mount(browser, SB_ROWS, mode, objects=cfg['objects'], extra={'width': 300, 'height': 200})
@@ -1037,8 +1038,10 @@ def t27(browser):
                 check(not m['problems'] and not m['rowScroll'] and m['rows'] == 7 and m['caption'] in ('whole', 'none'),
                       f'5b {mode} 300x200: rows {m["rows"]} scrollbar {m["rowScroll"]} caption {m["caption"]} problems {m["problems"][:2]}')
             else:
-                check(not m['problems'] and m['notEnough'] and m['titleState'] == 'full',
-                      f'5b {mode} 300x200: not enough space {m["notEnough"]} title {m["titleState"]} problems {m["problems"][:2]}')
+                check(not m['problems'] and not m['notEnough'] and m['rows'] == 7 and m['titleState'] in ('full', 'line')
+                      and m['rowScroll'],
+                      f'5b {mode} 300x200: not enough space {m["notEnough"]} rows {m["rows"]} title {m["titleState"]} '
+                      f'scrollbar {m["rowScroll"]} problems {m["problems"][:2]}')
         finally:
             ctx.close()
     # Forty rows in a short box, with REAL scrollbars: every row is in the DOM, the rows scroll, the chrome

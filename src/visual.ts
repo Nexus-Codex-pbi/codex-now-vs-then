@@ -650,7 +650,7 @@ export class Visual implements IVisual {
                     this.ticksShed = level >= 2 || this.forcedShed >= 2;
                     contentH = heightOf(rows);
                     return contentH;
-                });
+                }, () => heightOf(rows.slice(0, 1)));
                 const free = Math.max(0, this.contentFreeHeight());
                 // Round 6 (T27, owner Desktop round 2: every row stays in the DOM and the rows scroll, no
                 // "+N more" notice): rows are always drawn at their own size, never shrunk. Only when not even
@@ -934,7 +934,7 @@ export class Visual implements IVisual {
      *  rows alone do not fit, they scroll and the chrome is left exactly as it was (the certified layout).
      *  `setShed(level)` re-measures the content height: 0 everything, 1 without the caption, 2 without
      *  the caption and the tick labels. */
-    private yieldChrome(inner: number, contentH: number, setShed: (level: number) => number): boolean {
+    private yieldChrome(inner: number, contentH: number, setShed: (level: number) => number, oneRow: () => number): boolean {
         const flow = (el: HTMLElement): number => el.style.display === "none" || el.getAttribute("data-nvt-shed") === "true" ? 0 : el.offsetHeight;
         let h = contentH;
         const fits = (): boolean => flow(this.titleEl) + this.notices().reduce((sum, n) => sum + flow(n), 0) + h <= inner + 0.5;
@@ -946,8 +946,13 @@ export class Visual implements IVisual {
         h = setShed(1);
         if (fits()) return true;
         h = setShed(2);
-        for (const step of this.chromeSteps()) {
+        const steps = this.chromeSteps();
+        for (const [i, step] of steps.entries()) {
             if (fits()) return true;
+            // Desktop round 3 (coordinator call, owner may veto; Arrow 300x200, 7 rows): the one-line title stays and
+            // the rows scroll; the title is shed only when the title and one row cannot both fit.
+            if (i === steps.length - 1 && flow(this.titleEl) + this.notices().reduce((sum, n) => sum + flow(n), 0)
+                + oneRow() <= inner + 0.5) return true;
             step();
         }
         return true;
