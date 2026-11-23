@@ -1614,7 +1614,7 @@ export class Visual implements IVisual {
         const format = row.rowFormat || String(comp.valueFormat.value?.value || "auto");
         const decimals = clamp(comp.decimalPlaces.value, 0, 6);
         const locale = this.host.locale;
-        if (format === "percent") return formatModelNumber(value, fixedPattern(decimals), locale) + (difference ? " pp" : "%");
+        if (format === "percent") return formatModelNumber(value, fixedPattern(decimals, value), locale) + (difference ? " pp" : "%");
         const units = unitFor(String(comp.displayUnits.value?.value || "default"), format);
         if (format === "currency") {
             // Owner rule 2026-11-22: currency always prints 2 decimals, under display units too ("$1.23M"),
@@ -1630,7 +1630,7 @@ export class Visual implements IVisual {
     /** Percentage change, one decimal, through the shared formatter; "+" on a rise. */
     private formatChangePct(row: MetricRow): string {
         if (row.changePct === null) return NO_VALUE;
-        return (row.change >= 0 ? "+" : "") + formatModelNumber(row.changePct, "0.0", this.host.locale) + "%";
+        return (row.change >= 0 ? "+" : "") + formatModelNumber(row.changePct, fixedPattern(1, row.changePct), this.host.locale) + "%";
     }
 
     private formatVariance(row: MetricRow, full = false): { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean } {

@@ -36,9 +36,12 @@ export function safeNumber(v: any): number | null {
     return isNaN(n) ? null : n;
 }
 
-/** A fixed-decimals number pattern for the shared formatter: "0", "0.0", "0.00" ... (no grouping, as before). */
-export function fixedPattern(decimals: number): string {
-    return decimals > 0 ? "0." + "0".repeat(decimals) : "0";
+/** A fixed-decimals number pattern for the shared formatter: "0", "0.0", "0.00" ... (no grouping, as before).
+ *  From 1e21 on (the printed magnitude, after any display unit) the exponent form "0.0E+0": where toFixed
+ *  switched to "1e+21", so a 1e308 row keeps a label short enough to draw instead of 309 digits. */
+export function fixedPattern(decimals: number, printed: number = 0): string {
+    const fixed = decimals > 0 ? "0." + "0".repeat(decimals) : "0";
+    return Math.abs(printed) >= 1e21 ? fixed + "E+0" : fixed;
 }
 
 /** Format a number with display units (auto/none/thousands/millions/billions) through the shared
@@ -47,7 +50,7 @@ export function fixedPattern(decimals: number): string {
 export function formatValue(value: number, units: string = "auto", decimals: number = 1, locale?: string): string {
     if (value === null || value === undefined || isNaN(value)) return "—";
     const { divisor, suffix } = unitScale(Math.abs(value), units);
-    return formatModelNumberInUnits(value, fixedPattern(decimals), divisor, suffix, locale);
+    return formatModelNumberInUnits(value, fixedPattern(decimals, value / divisor), divisor, suffix, locale);
 }
 
 /** The display unit formatValue applies to a magnitude: divisor and suffix ("K", "M", "B", or 1 and ""). */
