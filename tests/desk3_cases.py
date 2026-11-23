@@ -117,6 +117,12 @@ def main():
                     continue
                 if kind == 'D1':
                     bad = []
+                    # a narrowed Dumbbell's names run on their own line to the card's right margin: none of the sample's is cut
+                    if style == 'dumbbell':
+                        names = page.evaluate("() => Array.from(document.querySelectorAll('.metric-row')).map(g => g.querySelector('text').textContent)")
+                        cut = [n for n in names if n.endswith('\u2026') or n.endswith('...')]
+                        if cut:
+                            bad.append(f'names cut {cut}')
                     if not r['whole'] or r['dom'] != len(DESK7) or r['enlarge']:
                         bad.append(f'rows whole {r["whole"]} dom {r["dom"]} enlarge {r["enlarge"]}')
                     if m['problems']:

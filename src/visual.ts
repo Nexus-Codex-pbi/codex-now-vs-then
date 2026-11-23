@@ -2175,7 +2175,11 @@ export class Visual implements IVisual {
         // drawn — category names truncated in one batch, and each Then/Now
         // caption and value pair kept inside the plot and apart from probes
         // that carry the drawn text's own x, anchor and font.
-        const categoryFit = this.fitCategoryLabels(rows.map(row => String(row.category)), categoryWidth - 8,
+        // Narrowed (Desktop round 3): the name is on its own line above a track that starts at the left margin,
+        // so it may run to the card's right margin (the badge sits on the track's line, below it) instead of the
+        // empty name column's width.
+        const categoryFit = this.fitCategoryLabels(rows.map(row => String(row.category)),
+            this.dumbbellLevel > 0 ? width - margin.right - margin.left : categoryWidth - 8,
             { size: catFontSize, family: categoryFontFamily, weight: categoryWeight, style: categoryStyle, decoration: categoryDecoration });
         const rowGeometry = rows.map(row => {
             const rowScale = scaleForRow(row);
