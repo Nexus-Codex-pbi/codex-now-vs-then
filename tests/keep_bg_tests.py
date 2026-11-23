@@ -369,7 +369,14 @@ def site_counts(rig, group, colours, codex, keep, mark):
     return [count(inks, c) for c in colours]
 
 
-@case('K01', 'Keep report colours on: every guarded site keeps its set colour (static or rule, hex or name) in Dark, Neon, Light')
+# Desk round 12 (owner rule 2026-11-23, superseding the 2026-11-21 "set colours drawn as set" ruling for TEXT): under a
+# forced mode a set text colour is kept only while it reads (4.5:1) on its surface; a direction colour that does not
+# read keeps its hue at a lighter/darker shade; a conditional-formatting rule on a row (instance) is data, as set.
+# Forced surfaces (measured, desk12_cases.py): Dark / Neon #0d0d24, Light #ffffff.
+FORCED_SURFACE = {'dark': [13, 13, 36], 'neon': [13, 13, 36], 'light': [255, 255, 255]}
+
+
+@case('K01', 'Set text colours under Dark, Neon, Light: a stale Keep report colours changes nothing; a colour that reads (>= 5.5:1 on the card) is kept, a rule on a row is kept, one that does not read may be replaced')
 def k01(browser):
     rig = Rig(browser, BUNDLE)
     n, bad, replaced_off, n_off, idle = 0, [], 0, 0, []
@@ -385,7 +392,7 @@ def k01(browser):
                     for mname, codex in FORCED.items():
                         on = site_counts(rig, group, colours, codex, True, mark)
                         off = site_counts(rig, group, colours, codex, None, mark)
-                        for j, (site, *_rest) in enumerate(sites):
+                        for j, (site, where, *_rest) in enumerate(sites):
                             if auto[j] == 0:
                                 continue  # this mark draws no text for this site (listed below)
                             n += 1
@@ -396,23 +403,28 @@ def k01(browser):
                             if off[j] < auto[j]:
                                 replaced_off += 1
                                 per_site[key][1] += 1
-                            if on[j] != auto[j]:
+                            reads = ratio(rgba(CANON[colours[j]])[0], FORCED_SURFACE[mname]) >= 5.5
+                            if on[j] != off[j]:
                                 per_site[key][2] += 1
-                                bad.append(f'{site} {mname} {mark} {colours[j]}: on {on[j]} auto {auto[j]}')
+                                bad.append(f'{site} {mname} {mark} {colours[j]}: stale keep {on[j]} absent {off[j]}')
+                            elif (where == 'instance' or reads) and off[j] != auto[j]:
+                                per_site[key][2] += 1
+                                bad.append(f'{site} {mname} {mark} {colours[j]} (reads or rule): {off[j]} auto {auto[j]}')
     finally:
         rig.close()
     for site, (tot, off_rep, on_bad) in per_site.items():
-        print(f'  K01 {site}: {tot} site-renders; keep off replaced in {off_rep}; keep on differs from Automatic in {on_bad}')
-    print(f'  K01 keep OFF (today\'s guard): {replaced_off}/{n_off} site-renders paint fewer texts in the set colour than Automatic')
+        print(f'  K01 {site}: {tot} site-renders; the guard replaced the set colour in {off_rep}; wrong in {on_bad}')
+    print(f'  K01 forced guard: {replaced_off}/{n_off} site-renders paint fewer texts in the set colour than Automatic')
     idle_pairs = sorted(set(idle))
     if idle_pairs:
         print(f'  K01 not drawn as text in that mark (skipped, Automatic paints 0): {idle_pairs}')
     vacuous = [site for g in GROUPS.values() for site, *_r in g if all((site, m) in idle_pairs for m in MARKS)]
     check(not vacuous, f'site paints no text in its colour in any mark, even in Automatic (vacuous): {vacuous}')
-    check(not bad, f'{len(bad)}/{n} site-renders lose the set colour with the toggle on: {bad[:6]}')
+    check(replaced_off, 'no set colour was ever replaced (the guard would be untested)')
+    check(not bad, f'{len(bad)}/{n} site-renders wrong: {bad[:6]}')
 
 
-@case('K02', 'Keep report colours: the owner case, Value Color Green / Orange / Red on Dark, as rule-shaped card-level objects')
+@case('K02', 'The owner case, Value Color Green / Orange / Red (names) on Dark: Orange and Red read and stay; Green (3.7:1) takes the ink; a stale toggle changes nothing')
 def k02(browser):
     # Bold text starting with a digit = the Now values. Since d130f59 a zero change prints unsigned ("0%"), so the
     # variance badge of the equal row also starts with a digit; it ends in "%" and is excluded (default formats
@@ -430,9 +442,12 @@ def k02(browser):
     bad = []
     for c in ('Green', 'Orange', 'Red'):
         print(f'  K02 {c}: off {sorted(set(got[(None, c)]))} on {sorted(set(got[(True, c)]))}')
-        if not got[(True, c)] or set(got[(True, c)]) != {CANON[c]}:
-            bad.append(f'{c}: {sorted(set(got[(True, c)]))}')
-    check(not bad, f'Now value on Dark with the toggle on: {bad}')
+        reads = ratio(rgba(CANON[c])[0], FORCED_SURFACE['dark']) >= 4.5
+        inks = set(got[(None, c)])
+        if not inks or got[(True, c)] != got[(None, c)] or (reads and inks != {CANON[c]}) \
+                or any(ratio(rgba(x)[0], FORCED_SURFACE['dark']) < 4.5 for x in inks):
+            bad.append(f'{c} (reads {reads}): {sorted(inks)}')
+    check(not bad, f'Now value on Dark: {bad}')
 
 
 # The mode's track token (src/shared/designTokens.ts SURFACE_TOKENS[theme].track): an untouched Track Color (the D-16

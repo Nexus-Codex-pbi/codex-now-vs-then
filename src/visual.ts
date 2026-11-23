@@ -32,6 +32,7 @@ import {
 import { dataViewWildcard } from "powerbi-visuals-utils-dataviewutils";
 import { ColorHelper } from "powerbi-visuals-utils-colorutils";
 import { toRgba, compositeOver, contrastInk, contrastRatio, mutedInk } from "./shared/colorHelpers";
+import { hueKeptInk, cssHex, keepName } from "./textInk";
 
 // v3 appearance engine (frozen, 01-15) — band engine (direction-law
 // tokens + the violet target/accent markers), design tokens (dim-theme
@@ -1245,12 +1246,25 @@ export class Visual implements IVisual {
         return this.pageInk;
     }
 
-    /** Under a forced mode an explicitly set colour (static swatch or conditional-formatting rule, hex or colour
-     *  name; the two arrive on the same field) is painted as set (owner rule 2026-11-21); an untouched default
-     *  takes the mode's ink through the shared forcedInk. Callers keep high contrast ahead of this. */
+    /** A TEXT ink under the resolved mode: the shared forcedInk, judged on `codex.surfaceHex` (callers whose text
+     *  sits on a pill pass that surface). Desk round 12 (owner rule 2026-11-23, superseding the 2026-11-21 "painted
+     *  as set" short-circuit): under a forced mode an explicit text colour (title, category, value, then, badge,
+     *  endpoint label) is kept only while it reads at 4.5:1 on its surface, else it takes the mode's ink. Automatic:
+     *  as set. Callers keep high contrast ahead of this. */
     private guardInk(userHex: string, modeDefaultHex: string, codex: ResolvedCodexTheme, isDefault: boolean): string {
-        if (!isDefault && codex.mode !== "auto" && this.formattingSettings.codexTheme.keepsReportColours()) return userHex;
-        return forcedInk(userHex, modeDefaultHex, codex, isDefault);
+        // A colour NAME (an fx rule's "Orange") is judged as the colour it names, and kept in its own spelling.
+        return keepName(userHex, forcedInk(cssHex(userHex), modeDefaultHex, codex, isDefault));
+    }
+
+    /** The text paint for a direction colour (badge, change text, endpoint caption). Automatic colours get the
+     *  readable ink, as before. Desk round 12 (owner rule 2026-11-24, "keep green as a lighter shade"): under a forced
+     *  mode an explicit pane colour keeps its mark, and its text keeps the hue at a lighter / darker shade until it
+     *  reads (hueKeptInk), or takes the readable ink when near-neutral. An fx-resolved colour (`fx`) is data: as set. */
+    private directionText(colour: string, automatic: boolean, forced: boolean, fx: boolean, surface: string = this.currentSurface): string {
+        if (automatic) return this.readableInk(colour, surface);
+        if (!forced || fx) return colour;
+        const hex = cssHex(colour);
+        return keepName(colour, hueKeptInk(hex, this.readableInk(hex, surface), surface));
     }
 
     private readableInk(preferred: string, surface = this.currentSurface): string {
@@ -1350,8 +1364,8 @@ export class Visual implements IVisual {
 
         const codex = this.codex;
         const inkOverride = codex ? codex.mode !== "auto" : false;
-        // Owner rule 2026-11-21: under a forced mode an explicitly set direction colour (static or rule) keeps its own
-        // text ink under a forced mode instead of arming the readability guard.
+        // Owner rule 2026-11-21: under a forced mode an explicitly set track / mark colour is drawn as set (chrome
+        // below). Direction TEXT is guarded (desk round 12): see directionText.
         const keepColours = this.formattingSettings.codexTheme.keepsReportColours();
         const ink = (userHex: string, modeDefaultHex: string, sentinelHex: string): string =>
             codex ? this.guardInk(userHex, modeDefaultHex, codex, userHex === sentinelHex)
@@ -1446,8 +1460,9 @@ export class Visual implements IVisual {
                 : (this.positiveColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? positiveColor);
             const dir = row.direction === "positive" ? resolvedPositive
                 : row.direction === "negative" ? negativeColor : (this.forcedOff ? neutralMark : neutralColor);
-            const automaticDirection = (inkOverride && !keepColours) || (row.direction === "positive"
-                ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositive, positiveColor)
+            const fxRow = row.direction === "positive" && isFxResolved(resolvedPositive, positiveColor);
+            const automaticDirection = (row.direction === "positive"
+                ? comp.positiveColor.value.value === "#007064" && !fxRow
                 : row.direction === "negative" ? comp.negativeColor.value.value === "#e60e22"
                     : comp.neutralColor.value.value === "#5e5d5a");
             const { noBaselineOnly, printsZero } = this.formatVariance(row as MetricRow);
@@ -1457,7 +1472,7 @@ export class Visual implements IVisual {
             // A change that prints as zero colours its pill and change text as an exact zero row does (the same
             // two expressions textDir and automaticDirection give a neutral row), so "0.0% $0K" is never green.
             const zeroText = !pageDirections ? (this.forcedOff ? neutralMark : neutralColor) : neutralColor;
-            const automaticZero = (inkOverride && !keepColours) || comp.neutralColor.value.value === "#5e5d5a";
+            const automaticZero = comp.neutralColor.value.value === "#5e5d5a";
             const badgeDir = noBaselineOnly ? neutralColor : printsZero ? zeroText : textDir;
             // Arrow's pill fills at fill-opacity 0.14 (cometStyles.ts), so its ink is judged on that composite (86%
             // transparent), not the dumbbell chip's 12% tint: judged on 12%, a negative pill under forced Light passed
@@ -1474,7 +1489,7 @@ export class Visual implements IVisual {
                     : badgeColorOverride;
                 return this.isHighContrast
                     ? this.highContrastForeground
-                    : (overrideInk || (automaticBadge ? this.readableInk(badgeDir, surfaceHex) : badgeDir));
+                    : (overrideInk || this.directionText(badgeDir, automaticBadge, inkOverride, fxRow && badgeDir === resolvedPositive, surfaceHex));
             };
             const badgeInk = inkOn(badgeSurface);
             const changeInk = inkOn(this.currentSurface);
@@ -1881,8 +1896,8 @@ export class Visual implements IVisual {
         // accent rule (flare scope tints, "all" scope keeps the hue).
         const codex = this.codex;
         const inkOverride = codex ? codex.mode !== "auto" : false;
-        // Owner rule 2026-11-21: under a forced mode an explicitly set direction colour (static or rule) keeps its own
-        // text ink under a forced mode instead of arming the readability guard.
+        // Owner rule 2026-11-21: under a forced mode an explicitly set track / mark colour is drawn as set (chrome
+        // below). Direction TEXT is guarded (desk round 12): see directionText.
         const keepColours = this.formattingSettings.codexTheme.keepsReportColours();
         const flare = (hex: string): string => codex ? neonColorFor(hex, codex) : hex;
         // Rule 3 in this file's idiom: the pane value, the forced mode's own
@@ -2240,8 +2255,9 @@ export class Visual implements IVisual {
             // that question, and it asks it of the value that was actually
             // resolved, so a rule reaching the row by any path the presence
             // test cannot see still counts as data.
-            const automaticDirection = (inkOverride && !keepColours) || (row.direction === "positive"
-                ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositiveColor, positiveColor)
+            const fxRow = row.direction === "positive" && isFxResolved(resolvedPositiveColor, positiveColor);
+            const automaticDirection = (row.direction === "positive"
+                ? comp.positiveColor.value.value === "#007064" && !fxRow
                 : row.direction === "negative" ? comp.negativeColor.value.value === "#e60e22"
                     : comp.neutralColor.value.value === "#5e5d5a");
 
@@ -2512,7 +2528,7 @@ export class Visual implements IVisual {
                     : (endpointOverrideInk || neutralColor);
                 const nowFill = this.isHighContrast
                     ? this.highContrastForeground
-                    : (endpointOverrideInk || (automaticDirection ? this.readableInk(textDir) : textDir));
+                    : (endpointOverrideInk || this.directionText(textDir, automaticDirection, inkOverride, fxRow && textDir === resolvedPositiveColor));
                 const thenWeight = endpointLabelBold ? "700" : "400";
                 const nowWeight = endpointLabelBold ? "700" : "600";
 
@@ -2660,7 +2676,7 @@ export class Visual implements IVisual {
                 // the existing dirColor-per-row behaviour exactly).
                 const badgeSurface = compositeOver(badgeDirColor, 88, this.currentSurface);
                 const automaticBadge = noBaselineOnly ? comp.neutralColor.value.value === "#5e5d5a"
-                    : printsZero ? (inkOverride && !keepColours) || comp.neutralColor.value.value === "#5e5d5a" : automaticDirection;
+                    : printsZero ? comp.neutralColor.value.value === "#5e5d5a" : automaticDirection;
                 // #819 rule 3: same treatment as the endpoint-label override —
                 // a forced mode guards an explicit badge ink rather than
                 // overwriting it. The surface handed to forcedInk is the PILL,
@@ -2673,7 +2689,7 @@ export class Visual implements IVisual {
                     : badgeColorOverride;
                 const badgeFill = this.isHighContrast
                     ? this.highContrastForeground
-                    : (badgeOverrideInk || (automaticBadge ? this.readableInk(badgeDirColor, badgeSurface) : badgeDirColor));
+                    : (badgeOverrideInk || this.directionText(badgeDirColor, automaticBadge, inkOverride, fxRow && badgeDirColor === resolvedPositiveColor, badgeSurface));
                 const badgeText = g.append("text")
                     .attr("x", badgeX + pillWidth / 2)
                     .attr("y", badgeY)

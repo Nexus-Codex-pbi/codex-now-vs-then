@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Under a forced Light or Dark Codex Theme, a title, Category, Value, Then, Badge or Endpoint Label colour set by the report that would be unreadable on the card (such as navy text on Dark) now takes the mode's ink, as a saved Keep report colours no longer keeps it; a Positive, Negative or Neutral colour used for change, badge and value text keeps its hue at a lighter (on Dark) or darker (on Light) shade until it reads at 4.5:1, while the marks, track and conditional-formatting rules keep the colour as set; Automatic is unchanged.
 - A title stays on its one line while the title and one row fit, and the rows scroll under it; the title gives way only when the title and one row cannot both fit (Desktop build a8eacee dropped the Arrow title on a 300x200 card).
 - Dumbbell, Tapered and Arrow on a small card: the names narrow and the value labels give way before the card says "Enlarge to see N rows", so the rows draw and scroll; the message is left for a card where one row cannot fit; content padding gives way before the names or the value labels do (Desktop build a8eacee showed "Enlarge to see 7 rows" for the 7-row sample on a 300x200 Dumbbell).
 - Values, changes and tooltips print through the shared number formatter; under display units, in-chart currency drops trailing zeros ("$12.5K") while tooltips and screen-reader labels keep two decimals ("$12.50K").

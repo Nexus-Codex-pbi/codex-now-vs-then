@@ -502,11 +502,12 @@ export class NvtBackgroundSettings extends BackgroundSettings {
 }
 
 /** The shared Codex Theme card as certified (mode, surface transparency, neon, neon colour, neon scope, glow
- *  strength). Owner rule 2026-11-21: a colour the author set (static swatch or conditional-formatting rule; the two
- *  arrive on the same field) is painted as set under every mode outside high contrast. An untouched default still
- *  takes the mode's ink. The "Keep report colours" toggle a builder added on this branch is removed. */
+ *  strength). Owner rule 2026-11-21: a MARK / track colour the author set (static swatch or conditional-formatting
+ *  rule; the two arrive on the same field) is painted as set under every mode outside high contrast. TEXT colours
+ *  are guarded instead (desk round 12, owner rule 2026-11-23: forcedInk on the surface the text sits on). The
+ *  "Keep report colours" toggle a builder added on this branch is removed. */
 export class NvtCodexThemeSettings extends CodexThemeSettings {
-    /** True under a forced mode: an explicitly set colour is then painted as set, never replaced. */
+    /** True under a forced mode: an explicitly set track colour is then drawn as set (chrome only, never text). */
     keepsReportColours(): boolean {
         return this.currentMode() !== "auto";
     }

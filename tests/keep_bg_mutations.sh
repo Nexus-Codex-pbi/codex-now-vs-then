@@ -15,20 +15,17 @@ mut() {
   mutrun "$1" "$3" keep_bg_tests.py "$2" "$4" "$5" "$NVT_OUT/keep-bg-mutation.json"
 }
 # A: Keep report colours
-mut MA1-keep-ignored K01,K02 $V 'if (!isDefault && codex.mode !== "auto" && this.formattingSettings.codexTheme.keepsReportColours()) return userHex;' 'void 0;'
-# MA2-keep-in-auto-only is retired (dead anchor): it inverted the mode test beside the keepReportColours toggle in
-# settings.ts, and e2a41a1 (owner ruling 2026-11-21) removed the toggle, so keepsReportColours() is now only
-# `this.currentMode() !== "auto"` and there is no "keep only in Automatic" variant left to write. A set colour
-# losing its as-set paint under a forced mode is MA1's mutant (K01, K02).
-# MA3: K03 was re-expected for the withdrawn toggle (untouched defaults take the mode ink, >= 4.5:1 on the forced
-# surface); dropping the isDefault test paints the defaults as given, which K03 must catch.
-mut MA3-keep-takes-defaults K03 $V 'if (!isDefault && codex.mode !== "auto" && this.formattingSettings.codexTheme.keepsReportColours()) return userHex;' 'if (codex.mode !== "auto" && this.formattingSettings.codexTheme.keepsReportColours()) return userHex;'
-mut MA4-direction-keep-ignored-dumbbell K01 $V 'const automaticDirection = (inkOverride && !keepColours) || (row.direction === "positive"
-                ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositiveColor,' 'const automaticDirection = inkOverride || (row.direction === "positive"
-                ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositiveColor,'
-mut MA5-direction-keep-ignored-comet K01 $V 'const automaticDirection = (inkOverride && !keepColours) || (row.direction === "positive"
-                ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositive,' 'const automaticDirection = inkOverride || (row.direction === "positive"
-                ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositive,'
+# Desk round 12 (owner rule 2026-11-23): the keepsReportColours() short-circuit in guardInk is deleted; under a forced
+# mode a set TEXT colour goes through forcedInk like any other. MA1 restores the short-circuit (a set colour that does
+# not read is painted as set): K01 must catch it (no set colour is ever replaced). MA3 restores it without the
+# isDefault test (untouched defaults painted as given): K03 must catch it.
+mut MA1-keep-short-circuit-restored K01 $V '        return keepName(userHex, forcedInk(cssHex(userHex), modeDefaultHex, codex, isDefault));' '        if (!isDefault && codex.mode !== "auto") return userHex;
+        return keepName(userHex, forcedInk(cssHex(userHex), modeDefaultHex, codex, isDefault));'
+mut MA3-keep-takes-defaults K03 $V '        return keepName(userHex, forcedInk(cssHex(userHex), modeDefaultHex, codex, isDefault));' '        if (codex.mode !== "auto") return userHex;
+        return keepName(userHex, forcedInk(cssHex(userHex), modeDefaultHex, codex, isDefault));'
+# MA4/MA5 (direction text kept as set under the toggle, Dumbbell / Comet) are retired (dead anchors): desk round 12
+# removed the always-false `(inkOverride && !keepColours) ||` term they edited. The direction text paint is now
+# directionText(); its mutant (return the colour as set) is caught by tests/desk12_cases.py D12-3.
 # B: Show Background
 mut MB1-show-ignored B01,B02 $V 'const fillOff = !this.isHighContrast && this.formattingSettings.background.show.value === false;' 'const fillOff = false;'
 mut MB2-show-off-in-hc B03,B04 $V 'const fillOff = !this.isHighContrast && this.formattingSettings.background.show.value === false;' 'const fillOff = this.formattingSettings.background.show.value === false;'
