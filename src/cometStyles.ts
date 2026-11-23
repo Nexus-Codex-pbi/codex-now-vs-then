@@ -180,6 +180,10 @@ export function cometMinus(text: string): string {
 const MARGIN = { left: 16, right: 16, top: 12 };
 const CAPTION_FAMILY = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif";
 const MIN_CHART = 96;
+/** Desktop round 3 (owner's 7-row sample, 260x180: "Enlarge to see 7 rows" with room for rows): the last
+ *  narrowing step of Tapered and Arrow narrows the name column to a fifth of the card and accepts a plot of
+ *  72 px, so the Enlarge message is left for a card where one row cannot fit. */
+const MIN_CHART_NARROW = 72;
 /** Must equal capabilities.json dataViewMappings[0].categorical.categories.dataReductionAlgorithm.top.count
  *  (tests assert it). At this many received categories the host may have cut the data short. */
 export const CATEGORY_CAP = 30000;
@@ -507,19 +511,20 @@ export function renderTapered(ctx: CometContext, clientHeightFree: number): bool
     const blockW = (withThen: boolean): number => !ctx.showLabels ? 0 : withThen ? thenW + 4 + arrowW + 4 + nowW : nowW;
     const blockGap = ctx.showLabels ? gap : 0;
     // Degrade in order: everything; drop the Then value (the ring and tooltip keep it); narrow the name.
-    let chosen: { catW: number; showThenValue: boolean; chartLeft: number; chartRight: number } | null = null;
-    const taperedAttempts = [{ frac: 0.35, then: true }, { frac: 0.35, then: false }, { frac: 0.25, then: false }];
+    let chosen: { catW: number; showThenValue: boolean; chartLeft: number; chartRight: number; min: number } | null = null;
+    const taperedAttempts = [{ frac: 0.35, then: true, min: MIN_CHART }, { frac: 0.35, then: false, min: MIN_CHART },
+        { frac: 0.25, then: false, min: MIN_CHART }, { frac: 0.2, then: false, min: MIN_CHART_NARROW }];
     for (const [level, attempt] of taperedAttempts.entries()) {
         const catW = categoryWidth(ctx, attempt.frac);
         const chartLeft = MARGIN.left + catW + 8;
         const chartRight = ctx.width - MARGIN.right - blockW(attempt.then) - blockGap;
-        chosen = { catW, showThenValue: attempt.then && ctx.showLabels, chartLeft, chartRight };
+        chosen = { catW, showThenValue: attempt.then && ctx.showLabels, chartLeft, chartRight, min: attempt.min };
         ctx.layoutLevel = level;
-        if (chartRight - chartLeft >= MIN_CHART) break;
+        if (chartRight - chartLeft >= attempt.min) break;
     }
     const { catW, showThenValue, chartLeft, chartRight } = chosen;
     const chartWidth = chartRight - chartLeft;
-    if (chartWidth < MIN_CHART) return notEnoughSpace(ctx, clientHeightFree);
+    if (chartWidth < chosen.min) return notEnoughSpace(ctx, clientHeightFree);
 
     const rowsTop = MARGIN.top;
     const edge = r + 3;
@@ -621,25 +626,27 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
         if (ctx.showLabels && withNow && withThen) pieces.push(thenW);
         return pieces.reduce((a, b) => a + b, 0) + gap * Math.max(0, pieces.length - 1);
     };
-    let chosen: { catW: number; showThen: boolean; showNow: boolean; chartLeft: number; chartRight: number } | null = null;
+    let chosen: { catW: number; showThen: boolean; showNow: boolean; chartLeft: number; chartRight: number; min: number } | null = null;
     // Round 7: a last step drops the Now value column while the change pill stays (the Now value stays in the
     // row's tooltip and accessible name), so a narrow card draws its rows rather than the Enlarge message
     // (owner sample, 300 px wide: the third step left a 48 px plot). Only with the pill on: without it the
     // Now value is the row's only reading and is kept.
     const arrowAttempts = [{ frac: 0.35, then: true, now: true }, { frac: 0.35, then: false, now: true },
-        { frac: 0.25, then: false, now: true }, { frac: 0.25, then: false, now: !ctx.showBadge }];
+        { frac: 0.25, then: false, now: true }, { frac: 0.25, then: false, now: !ctx.showBadge },
+        { frac: 0.2, then: false, now: !ctx.showBadge, min: MIN_CHART_NARROW }];
     for (const [level, attempt] of arrowAttempts.entries()) {
         const catW = categoryWidth(ctx, attempt.frac);
         const chartLeft = MARGIN.left + catW + 8;
         const trailing = ctx.showBadge || (ctx.showLabels && attempt.now) ? gap : 0;
         const chartRight = ctx.width - MARGIN.right - columnsW(attempt.then, attempt.now) - trailing;
-        chosen = { catW, showThen: attempt.then && attempt.now && ctx.showLabels, showNow: attempt.now && ctx.showLabels, chartLeft, chartRight };
+        const min = attempt.min ?? MIN_CHART;
+        chosen = { catW, showThen: attempt.then && attempt.now && ctx.showLabels, showNow: attempt.now && ctx.showLabels, chartLeft, chartRight, min };
         ctx.layoutLevel = level;
-        if (chartRight - chartLeft >= MIN_CHART) break;
+        if (chartRight - chartLeft >= min) break;
     }
     const { catW, showThen, showNow, chartLeft, chartRight } = chosen;
     const chartWidth = chartRight - chartLeft;
-    if (chartWidth < MIN_CHART) return notEnoughSpace(ctx, clientHeightFree);
+    if (chartWidth < chosen.min) return notEnoughSpace(ctx, clientHeightFree);
 
     // Column centres, from the right edge inward.
     let cursor = ctx.width - MARGIN.right;

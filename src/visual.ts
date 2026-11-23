@@ -2030,9 +2030,9 @@ export class Visual implements IVisual {
         }), { size: badgeFontSize, family: badgeFontFamily, weight: badgeWeight, tabular: true });
         const badgeWidths = badgeTextWidths.map(w => Math.max(60, Math.ceil(w) + 20));
         const badgeWidth = showBadge ? Math.max(...badgeWidths) + 12 : 0;
-        const chartLeft = margin.left + categoryWidth;
+        let chartLeft = margin.left + categoryWidth;
         const chartRight = width - margin.right - badgeWidth;
-        const chartWidth = chartRight - chartLeft;
+        let chartWidth = chartRight - chartLeft;
         const captionFamily = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif";
         const captionWidth = showLabels
             ? this.measureTextWidth(thenLabelText, endpointLabelFontSize, captionFamily, endpointLabelBold ? "700" : "400")
@@ -2048,11 +2048,23 @@ export class Visual implements IVisual {
         const cw = this.certifiedWidth;
         const certifiedChart = cw === null
             || (cw - margin.right - badgeWidth) - (margin.left + Math.min(cw * 0.25, 160)) >= minChart;
+        // Desktop round 3 (owner's 7-row sample at 300x200 said "Enlarge to see 7 rows"; the message is only for a
+        // card where one row cannot fit): as Arrow's round 7 step, a card too narrow for the certified layout first
+        // starts the track at the left margin (the category name is on its own line above the track, so the column
+        // under it is empty), then leaves out the Then and Now value texts under the dots (they stay in the row's
+        // tooltip and accessible name; the Then / Now captions stay). Only when even that leaves no plot is the
+        // card too small. A layout that fits as certified is drawn exactly as before.
+        let showValues = true;
         if (chartWidth < minChart || !certifiedChart) {
-            // Round 7: one presentation. The visible message is drawn by the caller (drawEnlargeMessage: centred,
-            // mode ink, title one line), the same at every size; the renderer writes only the accessible name.
-            this.svg.append("title").text(enlargeText(rows.length));
-            return false;
+            chartLeft = margin.left;
+            chartWidth = chartRight - chartLeft;
+            if (chartWidth < minChart) showValues = false;
+            if (chartWidth < (showValues ? minChart : Math.max(dotRadius * 2 + 16, captionWidth))) {
+                // Round 7: one presentation. The visible message is drawn by the caller (drawEnlargeMessage: centred,
+                // mode ink, title one line), the same at every size; the renderer writes only the accessible name.
+                this.svg.append("title").text(enlargeText(rows.length));
+                return false;
+            }
         }
 
         // Vertical layout
@@ -2511,58 +2523,60 @@ export class Visual implements IVisual {
                 }
             }
 
-            // ── Value labels below dots ──
+            // ── Value labels below dots (left out on a narrow card: Desktop round 3) ──
             const valY = dumbbellY + dotRadius + Math.max(valFontSize, thenFontSize) + 4;
+            if (showValues) {
 
-            // Then value: anchored away from Now (rowGeometry)
-            const thenValText = g.append("text")
-                .attr("x", valueX[idx][0]).attr("y", valY)
-                .attr("text-anchor", thenAnchor)
-                .attr("font-size", thenFontSize + "px")
-                .attr("font-weight", thenWeightBase)
-                .attr("font-style", thenStyleBase)
-                .attr("text-decoration", thenDecoration)
-                .attr("fill", thenValueColor)
-                .attr("opacity", 1)
-                .attr("font-family", thenFontFamily)
-                .style("font-feature-settings", TABULAR_NUMS)
-                .text(fmtVal(row.thenValue));
+                // Then value: anchored away from Now (rowGeometry)
+                const thenValText = g.append("text")
+                    .attr("x", valueX[idx][0]).attr("y", valY)
+                    .attr("text-anchor", thenAnchor)
+                    .attr("font-size", thenFontSize + "px")
+                    .attr("font-weight", thenWeightBase)
+                    .attr("font-style", thenStyleBase)
+                    .attr("text-decoration", thenDecoration)
+                    .attr("fill", thenValueColor)
+                    .attr("opacity", 1)
+                    .attr("font-family", thenFontFamily)
+                    .style("font-feature-settings", TABULAR_NUMS)
+                    .text(fmtVal(row.thenValue));
 
-            // Now value: anchor away from Then. Colour resolves via fx
-            // (valueColorHelper, TEXT-02) against this row's own per-
-            // instance object overrides, falling back to the static Value
-            // Color swatch when no rule is bound.
-            const resolvedNowValueColor = this.isHighContrast
-                ? this.highContrastForeground
-                : (this.valueColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? valColor);
-            const nowValText = g.append("text")
-                .attr("x", valueX[idx][1]).attr("y", valY)
-                .attr("text-anchor", nowAnchor)
-                .attr("font-size", valFontSize + "px")
-                .attr("font-weight", valueWeight)
-                .attr("font-style", valueStyle)
-                .attr("text-decoration", valueDecoration)
-                .attr("fill", resolvedNowValueColor)
-                .attr("font-family", valueFontFamily)
-                .style("font-feature-settings", TABULAR_NUMS)
-                .text(fmtVal(row.nowValue));
+                // Now value: anchor away from Then. Colour resolves via fx
+                // (valueColorHelper, TEXT-02) against this row's own per-
+                // instance object overrides, falling back to the static Value
+                // Color swatch when no rule is bound.
+                const resolvedNowValueColor = this.isHighContrast
+                    ? this.highContrastForeground
+                    : (this.valueColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? valColor);
+                const nowValText = g.append("text")
+                    .attr("x", valueX[idx][1]).attr("y", valY)
+                    .attr("text-anchor", nowAnchor)
+                    .attr("font-size", valFontSize + "px")
+                    .attr("font-weight", valueWeight)
+                    .attr("font-style", valueStyle)
+                    .attr("text-decoration", valueDecoration)
+                    .attr("fill", resolvedNowValueColor)
+                    .attr("font-family", valueFontFamily)
+                    .style("font-feature-settings", TABULAR_NUMS)
+                    .text(fmtVal(row.nowValue));
 
-            // v3 motion (§6): the Then/Now value text settles via the
-            // shared settle() helper (capped at MOTION_MAX_MS, skipped
-            // under prefers-reduced-motion internally) rather than the
-            // bespoke d3-transition stagger used for the connector/dots/
-            // labels above — this is the visual's literal "value settle"
-            // moment, matching the KPI/Sparkline/Progress-Bar-Card
-            // precedent of calling settle() directly on a value node.
-            if (dur > 0) {
-                settle(thenValText.node() as unknown as SVGElement, [
-                    { opacity: 0, transform: "translateY(3px)" },
-                    { opacity: 1, transform: "translateY(0)" },
-                ], { duration: Math.min(220, dur) });
-                settle(nowValText.node() as unknown as SVGElement, [
-                    { opacity: 0, transform: "translateY(3px)" },
-                    { opacity: 1, transform: "translateY(0)" },
-                ], { duration: Math.min(220, dur) });
+                // v3 motion (§6): the Then/Now value text settles via the
+                // shared settle() helper (capped at MOTION_MAX_MS, skipped
+                // under prefers-reduced-motion internally) rather than the
+                // bespoke d3-transition stagger used for the connector/dots/
+                // labels above — this is the visual's literal "value settle"
+                // moment, matching the KPI/Sparkline/Progress-Bar-Card
+                // precedent of calling settle() directly on a value node.
+                if (dur > 0) {
+                    settle(thenValText.node() as unknown as SVGElement, [
+                        { opacity: 0, transform: "translateY(3px)" },
+                        { opacity: 1, transform: "translateY(0)" },
+                    ], { duration: Math.min(220, dur) });
+                    settle(nowValText.node() as unknown as SVGElement, [
+                        { opacity: 0, transform: "translateY(3px)" },
+                        { opacity: 1, transform: "translateY(0)" },
+                    ], { duration: Math.min(220, dur) });
+                }
             }
 
             // ── Variance badge ──
