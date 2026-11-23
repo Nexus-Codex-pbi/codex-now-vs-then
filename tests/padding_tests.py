@@ -328,15 +328,28 @@ def p05(browser):
         finally:
             ctx0.close(); ctx1.close()
     check(yielded >= 3, f'only {yielded} of 4 starvation cases yielded: the cases do not exercise the rule')
-    # room to spare: the full request is honoured
+    # Wide (default size): the owner's Desktop round rule "never a scrollbar, nothing half drawn" (700621e,
+    # 2026-11-19: "Padding never exceeds the box and yields only when it would move the content to a worse
+    # fit state (all rows -> shed -> scaled)") wins over the full request. Each wide case applies 64 in full,
+    # or one 1/8 step of 64 that keeps the zero-padding content state (same text set, no rows shed).
+    full_wide = []
     for mode in MODES:
+        ctx0, page0, _ = mount(browser, FIX['normal'], mode)
         ctx, page, _ = mount(browser, FIX['normal'], mode, objects=pad(top=64, right=64, bottom=64, left=64))
         try:
-            p = geom(page)['pad']
-            check(all(p[s] == 64 for s in SIDES), f'{mode} wide: 64 not applied in full: {p}')
+            g0, g1 = geom(page0), geom(page)
+            p = g1['pad']
+            steps = {64 * k // 8 for k in range(9)}
+            check(all(p[s] in steps for s in SIDES) and len({p[s] for s in SIDES}) == 1, f'{mode} wide: applied padding {p} is not one 1/8 step of 64')
+            if p['left'] == 64:
+                full_wide.append(mode)
+            else:
+                check(g1['texts'] == g0['texts'] and g1['notEnough'] == g0['notEnough'],
+                      f'{mode} wide: padding yielded to {p["left"]} but the content state still moved ({len(g0["texts"])} vs {len(g1["texts"])} texts)')
         finally:
-            ctx.close()
-    print(f'  P05 {yielded} of 4 starved cases yielded and kept the zero-padding content state; wide cases applied 64 in full')
+            ctx0.close(); ctx.close()
+    check(len(full_wide) >= 1, f'no wide case applied 64 in full: the room-to-spare path is not exercised')
+    print(f'  P05 {yielded} of 4 starved cases yielded and kept the zero-padding content state; wide cases applied 64 in full: {full_wide}')
 
 
 # ── P06 (T6): odd values clamp safely ──
