@@ -11,7 +11,8 @@ mut() {
   mutrun "$1" src/cometStyles.ts comet_tests.py "" "$2" "$3" "$NVT_OUT/mutation-run.json"
 }
 mut tail-from-left-edge 'd", `M${thenX} ${cy}L${nowX} ${cy - half}' 'd", `M${chartLeft} ${cy}L${nowX} ${cy - half}'
-mut aria-label-differs '; Change ${ctx.variance(row).varText}`)' '; Change: ${ctx.variance(row).varText}`)'
+# e52e660: the aria label reads ctx.variance(row, true) (tooltip/aria text); the anchor follows it.
+mut aria-label-differs '; Change ${ctx.variance(row, true).varText}`)' '; Change: ${ctx.variance(row, true).varText}`)'
 mut equal-row-draws-arrow 'if (row.change === 0) {
             drawEqual(g, ctx, idx, nowX, cy, r, col.dir);
         } else {
