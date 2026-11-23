@@ -714,7 +714,9 @@ def t18(browser):
         info = page.evaluate(BBOX_JS)
         check(not info['outside'], f'R5 trail text outside the viewport: {info["outside"][:2]}')
         label = page.evaluate("document.querySelector('.metric-row').getAttribute('aria-label')")
-        check('Change' in label and '1e+22' in label, f'R5 full change value missing from aria-label: {label!r}')
+        # 83091f5 + coordinator ruling 2026-11-23: from 1e21 the change prints in exponent form through the
+        # shared formatter ("+1.0E+22%"), where toFixed printed "1e+22".
+        check('Change' in label and 'Change +1.0E+22%' in label, f'R5 full change value missing from aria-label: {label!r}')
         check(not errors, f'R5 page errors {errors}')
     finally:
         ctx.close()

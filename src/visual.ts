@@ -1619,8 +1619,11 @@ export class Visual implements IVisual {
         if (format === "currency") {
             // Owner rule 2026-11-22: currency always prints 2 decimals, under display units too ("$1.23M"),
             // through the shared formatter. The sign stays outside the symbol as before ("-$2.50K").
+            // From 1e21 (printed, after the display unit) the exponent form, as fixedPattern gives every
+            // other number ("$1.00E+308"), so a huge currency row keeps a label short enough to draw.
             const { divisor, suffix } = unitScale(Math.abs(value), units);
-            const magnitude = (full ? formatModelNumberInUnits : formatModelNumberInUnitsCompact)(Math.abs(value), "$#,0.00", divisor, suffix, locale);
+            const pattern = Math.abs(value) / divisor >= 1e21 ? "$0.00E+0" : "$#,0.00";
+            const magnitude = (full ? formatModelNumberInUnits : formatModelNumberInUnitsCompact)(Math.abs(value), pattern, divisor, suffix, locale);
             const sign = value < 0 && /[1-9]/.test(magnitude) ? "-" : "";
             return sign + magnitude;
         }
