@@ -1300,17 +1300,23 @@ def t32(browser):
 SMALL_CARD_JS = r"""() => {
   const root = NVT.instances.host.root;
   const sc = root.querySelector('.now-vs-then-scroll'); const r = sc.getBoundingClientRect();
-  const top = r.top + sc.clientTop, bot = top + sc.clientHeight, left = r.left + sc.clientLeft, right = left + sc.clientWidth;
+  const top = r.top + sc.clientTop, left = r.left + sc.clientLeft, right = left + sc.clientWidth;
+  // Round 6: the viewport is snapped to whole rows by a clip-path on the svg; its edge is the effective bottom.
+  const svg = root.querySelector('svg.now-vs-then-svg'); const sb = svg.getBoundingClientRect();
+  const clip = /inset\(\s*[-\d.]+px\s+[-\d.]+px\s+([-\d.]+)px/.exec(getComputedStyle(svg).clipPath || '');
+  const bot = Math.min(top + sc.clientHeight, clip ? sb.bottom - parseFloat(clip[1]) : Infinity);
   const t = root.querySelector('.now-vs-then-title'); const tb = t.getBoundingClientRect();
+  const dom = root.querySelectorAll('.metric-row').length;
+  // A row is drawn when more than 1.5px of its box is in view (a text box reaches 1px into the next row's band).
   const rows = Array.from(root.querySelectorAll('.metric-row')).map(e => e.getBoundingClientRect())
-    .filter(b => b.height > 0 && b.bottom > top + 0.5 && b.top < bot - 0.5);
+    .filter(b => b.height > 0 && Math.min(b.bottom, bot) - Math.max(b.top, top) > 1.5);
   const whole = rows.filter(b => b.top >= top - 0.5 && b.bottom <= bot + 0.5 && b.left >= left - 0.5 && b.right <= right + 0.5).length;
   const texts = Array.from(root.querySelectorAll('svg.now-vs-then-svg text')).filter(e => !e.closest('.metric-row'))
     .map(e => [e, e.getBoundingClientRect()]).filter(([e, b]) => b.height > 0 && b.width > 0 && (e.textContent || '').trim()
       && b.bottom > top + 0.5 && b.top < bot - 0.5)
     .map(([e, b]) => ({text: (e.textContent || '').trim(), inside: b.top >= top - 0.5 && b.bottom <= bot + 0.5 && b.left >= left - 0.5 && b.right <= right + 0.5,
                        belowTitle: b.top >= tb.bottom - 0.5 || t.getAttribute('data-nvt-shed') === 'true'}));
-  return {visible: rows.length, whole, texts};
+  return {visible: rows.length, whole, texts, dom, clipped: !!clip};
 }"""
 SMALL_CARD_TITLE = {'titleSettings': {'showTitle': True, 'titleText': 'CODEX NOW VS THEN', 'titleAlign': 'center'}}
 
@@ -1322,6 +1328,7 @@ def t33(browser):
     # message inside the card, under the title. Fails on 29c32bc at 160x100 and 120x80 in every mode.
     bad = []
     n = 0
+    seen = {'rows': 0, 'message': 0}
     for fx in ('normal', 'downgood'):
         for mode in MODES:
             for theme in ('light', 'dark'):
@@ -1342,11 +1349,22 @@ def t33(browser):
                             bad.append(f'{tag}: {r["visible"] - r["whole"]} of {r["visible"]} drawn rows cut')
                         if any(not x['inside'] for x in r['texts']):
                             bad.append(f'{tag}: text outside the card {r["texts"]}')
+                        # Round 6 (T27, owner Desktop round 2): rows that draw are all in the DOM and scroll; no
+                        # "N more" line; the message only when not one row is drawn.
+                        if any(re.search(r'\d+ more', x['text']) for x in r['texts']):
+                            bad.append(f'{tag}: an "N more" line {r["texts"]}')
+                        if r['visible'] and r['dom'] != len(FIX[fx]):
+                            bad.append(f'{tag}: {r["dom"]} of {len(FIX[fx])} rows in the DOM')
+                        if r['visible'] and any(x['text'].startswith('Enlarge to see') for x in shown):
+                            bad.append(f'{tag}: the Enlarge message with {r["visible"]} rows drawn')
+                        seen['rows' if r['visible'] else 'message'] += 1
                     finally:
                         ctx.close()
     for b in bad:
         print(f'  T33 {b[:160]}')
     print(f'  T33 {n - len(bad)}/{n} small cards hold (2 fixtures x 4 modes x 2 themes x 120x80, 160x100, 200x120)')
+    print(f'  T33 bodies: {seen["rows"]} draw whole rows that scroll, {seen["message"]} say Enlarge to see N rows')
+    check(seen['rows'] and seen['message'], f'T33 would be vacuous: {seen}')
     check(not bad, f'{len(bad)} fail: {bad[:6]}')
 
 
@@ -1368,7 +1386,7 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T30', 'a value that rounds to zero never prints a signed zero', t30),
          ('T31', 'a change that prints as zero carries no sign and no arrow', t31),
          ('T32', 'a change that prints as zero takes the neutral pill and ink', t32),
-         ('T33', 'a card too small for one row is never an empty body; every drawn row whole', t33)]
+         ('T33', 'a small card is never an empty body; rows whole at rest and scroll; the message only with no row', t33)]
 
 
 def main():

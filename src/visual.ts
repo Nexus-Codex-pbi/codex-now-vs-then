@@ -653,62 +653,36 @@ export class Visual implements IVisual {
                     return contentH;
                 });
                 const free = Math.max(0, this.contentFreeHeight());
-                // Round 5 item 2: a small card is one whose room cannot hold two whole rows while the rows
-                // do not all fit (or not even the first row fits). Its rows are not scrolled (one row and a
-                // half-drawn second is not a usable scroll): see the small-card branch below. A card that holds
-                // two rows or more keeps the certified scroll (Desktop round 2).
+                // Round 6 (T27, owner Desktop round 2: every row stays in the DOM and the rows scroll, no
+                // "+N more" notice): rows are always drawn at their own size, never shrunk. Only when not even
+                // the first row fits the room is the card small: the title gives up its wrap first (one
+                // ellipsized line) and the axis caption and tick-label row yield (chromeSteps order); if a row
+                // then fits, every row is drawn and they scroll; if not, the body says "Enlarge to see N rows"
+                // (drawEnlargeMessage). snapRowsToViewport keeps every drawn row whole at rest.
                 const h1 = heightOf(rows.slice(0, 1));
-                const h2 = rows.length > 1 ? heightOf(rows.slice(0, 2)) : h1;
-                const small = (free < h1 - 0.5 && h1 > 0) || (rows.length > 1 && contentH > free + 0.5 && free < h2 - 0.5);
+                let small = free < h1 - 0.5 && h1 > 0;
+                let fitLevel = 0;
+                let smallCard = false;
+                if (small && free > 0) {
+                    smallCard = true;
+                    fitLevel = FIT_SCALED;
+                    const titleFlows = this.titleEl.style.display !== "none" && this.titleEl.getAttribute("data-nvt-shed") !== "true";
+                    if (titleFlows && this.titleEl.getAttribute("data-nvt-fit") !== "line") this.chromeToLine(this.titleEl);
+                    this.captionShed = true;
+                    this.ticksShed = true;
+                    contentH = heightOf(rows);
+                    small = heightOf(rows.slice(0, 1)) > Math.max(0, this.contentFreeHeight()) + 0.5;
+                }
                 // The scrollbar (if any) takes its width before the width is read: the svg gets its final
                 // height first, so a horizontal scroll range never opens (same order as the certified build).
                 this.svg.attr("height", small ? 0 : contentH);
                 const drawWidth = Math.max(0, sc.clientWidth - p.left - p.right);
                 let result: { drawn: boolean; level: number };
-                let fitLevel = 0;
-                let smallCard = false;
                 if (!small) {
                     result = draw(rows, drawWidth);
-                } else if (free > 0) {
-                    // Round 5 item 2 (small card): below the minimum the rows are no longer scaled down and
-                    // scrolled with one half drawn. The title gives up its wrap first (one ellipsized line);
-                    // then as many WHOLE rows as fit are drawn at their own size with an "N more" line for the
-                    // rest; when not even one fits, the body says "Enlarge to see N rows" (drawEnlargeMessage).
-                    smallCard = true;
-                    const titleFlows = this.titleEl.style.display !== "none" && this.titleEl.getAttribute("data-nvt-shed") !== "true";
-                    if (titleFlows && this.titleEl.getAttribute("data-nvt-fit") !== "line") this.chromeToLine(this.titleEl);
-                    // The axis caption and the tick-label row yield before a row does (chromeSteps order).
-                    this.captionShed = true;
-                    this.ticksShed = true;
-                    const room = Math.max(0, this.contentFreeHeight());
-                    const moreH = 18;
-                    let keep = rows.length;
-                    while (keep > 0 && heightOf(rows.slice(0, keep)) + (keep < rows.length ? moreH : 0) > room + 0.5) keep--;
-                    result = { drawn: false, level: 0 };
-                    if (keep > 0) {
-                        const kept = rows.slice(0, keep);
-                        result = draw(kept, drawWidth);
-                        if (result.drawn && keep < rows.length) {
-                            const keptH = heightOf(kept);
-                            this.svg.attr("height", keptH + moreH);
-                            this.svg.append("text").classed("nvt-rows-more", true)
-                                .attr("x", 16).attr("y", keptH + moreH / 2)
-                                .attr("dominant-baseline", "central")
-                                .attr("font-size", "11px").attr("font-style", "italic")
-                                .attr("font-family", "Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
-                                .attr("fill", this.isHighContrast ? this.highContrastForeground : this.secondaryInk())
-                                .text(`${rows.length - keep} more`);
-                        }
-                    }
-                    if (!result.drawn) {
-                        this.resetSvg();
-                        this.svg.append("title").text(FALLBACK_TITLE);
-                        result = { drawn: false, level: 0 };
-                    }
-                    fitLevel = FIT_SCALED;
                 } else {
-                    // No height at all is left for the drawing (review 2, finding 2): the fallback still
-                    // carries its accessible explanation, as both renderers write it.
+                    // Not one row fits, or no height at all is left for the drawing (review 2, finding 2): the
+                    // fallback still carries its accessible explanation, as both renderers write it.
                     this.svg.append("title").text(FALLBACK_TITLE);
                     result = { drawn: false, level: 0 };
                 }
@@ -765,6 +739,7 @@ export class Visual implements IVisual {
                     // Round 5 item 2: a card too small for one row never leaves an empty body.
                     if (this.svg.select("text").empty()) this.drawEnlargeMessage(sc, rows.length, theme);
                 }
+                this.snapRowsToViewport(sc, result.drawn);
                 this.appendShedTitle();
                 return { rendered: result.drawn, level: result.level + fitLevel, fallbackText: !this.svg.select("text").empty(),
                     scrolls: result.drawn ? sc.scrollHeight > sc.clientHeight : this.hasScrollRange(sc) };
@@ -888,6 +863,48 @@ export class Visual implements IVisual {
             .attr("font-family", "Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
             .text(`Enlarge to see ${n} ${n === 1 ? "row" : "rows"}`);
         this.fitEmptyMessage(width, height);
+    }
+
+    /** Round 6: the rows scroll at their own size and no row is drawn half cut at rest. The scroll viewport is
+     *  snapped to whole rows: a row the viewport's bottom edge would cut is clipped away (the svg's clip-path
+     *  ends at that row's top; it is re-judged on every scroll), and a scroll that comes to rest settles on the
+     *  nearest row top. Every row stays in the DOM; a card whose rows do not scroll is left exactly as drawn. */
+    private snapRowsToViewport(sc: HTMLElement, drawn: boolean): void {
+        const node = this.svg.node() as SVGSVGElement | null;
+        select(sc).on("scroll.nvtsnap", null).on("scrollend.nvtsnap", null);
+        if (!node) return;
+        node.style.removeProperty("clip-path");
+        if (!drawn || sc.scrollHeight <= sc.clientHeight + 0.5) return;
+        const svgBox = node.getBoundingClientRect();
+        const bands = this.svg.selectAll<SVGGElement, unknown>(".metric-row").nodes().map(r => {
+            const b = r.getBoundingClientRect();
+            return { top: b.top - svgBox.top, bottom: b.bottom - svgBox.top };
+        }).filter(b => b.bottom > b.top);
+        if (!bands.length) return;
+        // The svg's top in the scrolled content's coordinates (from the top of the padding box).
+        const svgAt = svgBox.top - (sc.getBoundingClientRect().top + sc.clientTop) + sc.scrollTop;
+        const clip = (): void => {
+            const viewTop = sc.scrollTop - svgAt;
+            const edge = viewTop + sc.clientHeight;
+            const cut = bands.find(b => b.top < edge - 0.5 && b.bottom > edge + 0.5 && b.top > viewTop + 0.5);
+            // A row's text box can reach a pixel into the next row's band (measured: the dumbbell's Now value
+            // ends 1px below the next row's top): the clip starts under the rows above, so they stay whole.
+            const at = cut ? Math.max(cut.top, ...bands.filter(b => b.top < cut.top).map(b => Math.min(b.bottom, cut.top + 2))) : 0;
+            if (cut) node.style.clipPath = `inset(0px 0px ${Math.max(0, svgBox.height - at)}px 0px)`;
+            else node.style.removeProperty("clip-path");
+        };
+        const settle = (): void => {
+            const max = sc.scrollHeight - sc.clientHeight;
+            let best = sc.scrollTop;
+            let d = Infinity;
+            for (const y of [0, max, ...bands.map(b => b.top + svgAt)]) {
+                const at = Math.min(max, Math.max(0, y));
+                if (Math.abs(at - sc.scrollTop) < d) { d = Math.abs(at - sc.scrollTop); best = at; }
+            }
+            if (d > 0.5) sc.scrollTop = best;
+        };
+        clip();
+        select(sc).on("scroll.nvtsnap", clip).on("scrollend.nvtsnap", settle);
     }
 
     private hasScrollRange(sc: HTMLElement): boolean {
