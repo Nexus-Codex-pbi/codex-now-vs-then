@@ -158,6 +158,12 @@ function fitPairX(leftX: number, a: TextBox, rightX: number, b: TextBox, min: nu
     return [leftX + x - a.x, rightX + y - b.x];
 }
 
+/** A per-row Format value the visual knows, normalised; anything else is null (use the global Value Format). */
+function rowFormatOf(raw: string | null): "number" | "currency" | "percent" | null {
+    const key = raw === null ? "" : raw.trim().toLowerCase();
+    return key === "number" || key === "currency" || key === "percent" ? key : null;
+}
+
 /** #657 — resolve the display unit. "default" reproduces the previous hardcoded per-format
  *  behaviour exactly (currency -> auto, number -> none, otherwise auto). */
 function unitFor(setting: string, effectiveFmt: string): string {
@@ -1026,7 +1032,10 @@ export class Visual implements IVisual {
             const changePct = changePctRaw !== null && !Number.isFinite(changePctRaw) ? null : changePctRaw;
 
             // Per-row format and direction from data roles
-            const rowFormat = getStr("format");
+            // Registered change: a per-row Format the visual does not know (a typo, "bogus", "auto") falls back
+            // to the global Value Format, as the user guide states; it no longer prints as a plain number.
+            // Letter case and surrounding spaces are not a different format ("Currency " is currency).
+            const rowFormat = rowFormatOf(getStr("format"));
             const rowDirection = getStr("direction");
 
             // Determine visual direction based on change sign + downIsGood semantics
