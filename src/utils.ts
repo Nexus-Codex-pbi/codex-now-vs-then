@@ -36,6 +36,12 @@ export function safeNumber(v: any): number | null {
     return isNaN(n) ? null : n;
 }
 
+/** Whether formatted number text shows a non-zero digit ("0.0", "$0K", "\u2014" do not). A change that
+ *  prints as zero carries no sign and no up/down arrow (coordinator ruling 2026-11-23). */
+export function printsNonZero(text: string): boolean {
+    return /[1-9]/.test(text);
+}
+
 /** A fixed-decimals number pattern for the shared formatter: "0", "0.0", "0.00" ... (no grouping, as before).
  *  From 1e21 on (the printed magnitude, after any display unit) the exponent form "0.0E+0": where toFixed
  *  switched to "1e+21", so a 1e308 row keeps a label short enough to draw instead of 309 digits. */

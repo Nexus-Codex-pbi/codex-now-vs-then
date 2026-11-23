@@ -22,7 +22,7 @@ import ISandboxExtendedColorPalette = powerbi.extensibility.ISandboxExtendedColo
 import DataView = powerbi.DataView;
 
 import { VisualFormattingSettingsModel, alignSelfFor, textAlignFor, CONTENT_PADDING_MAX } from "./settings";
-import { formatValue, fixedPattern, unitScale, clamp } from "./utils";
+import { formatValue, fixedPattern, printsNonZero, unitScale, clamp } from "./utils";
 import { formatModelNumber, formatModelNumberInUnits, formatModelNumberInUnitsCompact } from "./shared/numberFormat";
 import {
     resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight, CATEGORY_CAP, cometMinus,
@@ -1630,10 +1630,12 @@ export class Visual implements IVisual {
         return formatValue(value, units, decimals, locale);
     }
 
-    /** Percentage change, one decimal, through the shared formatter; "+" on a rise. */
+    /** Percentage change, one decimal, through the shared formatter; "+" on a rise that prints as a
+     *  non-zero number (a change that prints as zero carries no sign: "0.0%", never "+0.0%"). */
     private formatChangePct(row: MetricRow): string {
         if (row.changePct === null) return NO_VALUE;
-        return (row.change >= 0 ? "+" : "") + formatModelNumber(row.changePct, fixedPattern(1, row.changePct), this.host.locale) + "%";
+        const text = formatModelNumber(row.changePct, fixedPattern(1, row.changePct), this.host.locale);
+        return (row.change > 0 && printsNonZero(text) ? "+" : "") + text + "%";
     }
 
     private formatVariance(row: MetricRow, full = false): { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean } {
@@ -1644,12 +1646,16 @@ export class Visual implements IVisual {
             parts.push(this.formatChangePct(row));
         }
         if (format === "absolute" || format === "both") {
-            parts.push((row.change >= 0 ? "+" : "") + this.formatRowValue(row.change, row, true, full));
+            const text = this.formatRowValue(row.change, row, true, full);
+            parts.push((row.change > 0 && printsNonZero(text) ? "+" : "") + text);
         }
+        // Coordinator ruling 2026-11-23: a change that prints as zero in every part shown ("0.0% $0K")
+        // carries no up/down arrow, as it carries no sign.
+        const shownMoves = parts.some(printsNonZero);
         return {
             varText: parts.join(" "),
             parts,
-            arrow: noBaselineOnly ? "" : row.change > 0 ? "\u25B2" : row.change < 0 ? "\u25BC" : "",
+            arrow: noBaselineOnly || !shownMoves ? "" : row.change > 0 ? "\u25B2" : row.change < 0 ? "\u25BC" : "",
             noBaselineOnly
         };
     }
