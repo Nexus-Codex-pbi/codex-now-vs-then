@@ -1267,6 +1267,36 @@ def t31(browser):
                 ctx.close()
 
 
+ZERO_INK_JS = """() => Array.from(document.querySelectorAll('.metric-row')).map(r => ({
+  text: Array.from(r.querySelectorAll('text')).filter(e => (e.textContent || '').includes('%')).map(e => getComputedStyle(e).fill),
+  pill: Array.from(r.querySelectorAll('rect')).filter(e => e.classList.contains('nvt-pill') || e.getAttribute('opacity') === '0.12')
+    .map(e => e.getAttribute('fill'))}))"""
+
+
+def t32(browser):
+    # Coordinator ruling 2026-11-23 (round 3): a change that prints as zero takes the exact-zero row's neutral pill
+    # and change-text colour, whatever its unrounded sign; a change that prints non-zero keeps its direction colour.
+    # Fails on fee724d: 'Hair up' (+0.2 at $K, "0.0% $0K") draws its pill in the positive colour.
+    objects = {'comparisonSettings': {'valueFormat': 'currency', 'displayUnits': 'thousands', 'varianceFormat': 'both'}}
+    for theme in ('light', 'dark'):
+        for mode in ('dumbbell', 'tapered', 'arrow', 'trail'):
+            ctx, page, errors = mount(browser, ZERO_CHANGE_ROWS, mode, theme, objects=objects)
+            try:
+                check(not errors, f'{theme}/{mode}: page errors {errors[:2]}')
+                rows = page.evaluate(ZERO_INK_JS)
+                check(len(rows) == 4, f'{theme}/{mode}: {len(rows)} rows drawn')
+                flat, up = rows[0], rows[3]
+                if mode == 'tapered':  # Tapered draws no change text and no pill (the change is in its tooltip)
+                    check(not any(r['text'] or r['pill'] for r in rows), f'{theme}/tapered: change text appeared {rows}')
+                    continue
+                check(flat['text'],f'{theme}/{mode}: no change text found on the equal row (test would be vacuous)')
+                for name, r in zip(('Hair up', 'Hair down'), rows[1:3]):
+                    check(r == flat, f'{theme}/{mode}: {name} pill/ink {r} differs from the equal row {flat}')
+                check(up != flat, f'{theme}/{mode}: a real rise is drawn neutral {up} (test would be vacuous)')
+            finally:
+                ctx.close()
+
+
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
          ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12),
@@ -1283,7 +1313,8 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T28', 'Many Rows: 4000 rows per Comet style drawn inside the budget', t28),
          ('T29', 'batched category fit is the longest prefix that fits', t29),
          ('T30', 'a value that rounds to zero never prints a signed zero', t30),
-         ('T31', 'a change that prints as zero carries no sign and no arrow', t31)]
+         ('T31', 'a change that prints as zero carries no sign and no arrow', t31),
+         ('T32', 'a change that prints as zero takes the neutral pill and ink', t32)]
 
 
 def main():

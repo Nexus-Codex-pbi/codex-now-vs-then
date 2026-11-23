@@ -1414,13 +1414,18 @@ export class Visual implements IVisual {
                 ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositive, positiveColor)
                 : row.direction === "negative" ? comp.negativeColor.value.value === "#e60e22"
                     : comp.neutralColor.value.value === "#5e5d5a");
-            const { noBaselineOnly } = this.formatVariance(row as MetricRow);
+            const { noBaselineOnly, printsZero } = this.formatVariance(row as MetricRow);
             const textDir = !pageDirections ? dir
                 : row.direction === "positive" ? (isFxResolved(resolvedPositive, positiveColor) ? resolvedPositive : textPositive)
                     : row.direction === "negative" ? textNegative : neutralColor;
-            const badgeDir = noBaselineOnly ? neutralColor : textDir;
+            // A change that prints as zero colours its pill and change text as an exact zero row does (the same
+            // two expressions textDir and automaticDirection give a neutral row), so "0.0% $0K" is never green.
+            const zeroText = !pageDirections ? (this.forcedOff ? neutralMark : neutralColor) : neutralColor;
+            const automaticZero = (inkOverride && !keepColours) || comp.neutralColor.value.value === "#5e5d5a";
+            const badgeDir = noBaselineOnly ? neutralColor : printsZero ? zeroText : textDir;
             const badgeSurface = compositeOver(badgeDir, 88, this.currentSurface);
-            const automaticBadge = noBaselineOnly ? comp.neutralColor.value.value === "#5e5d5a" : automaticDirection;
+            const automaticBadge = noBaselineOnly ? comp.neutralColor.value.value === "#5e5d5a"
+                : printsZero ? automaticZero : automaticDirection;
             // The same ink rule against a given surface: the badge tint for Arrow's pill, the card
             // surface for Trail's change text (which has no pill behind it).
             const inkOn = (surfaceHex: string): string => {
@@ -1638,7 +1643,7 @@ export class Visual implements IVisual {
         return (row.change > 0 && printsNonZero(text) ? "+" : "") + text + "%";
     }
 
-    private formatVariance(row: MetricRow, full = false): { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean } {
+    private formatVariance(row: MetricRow, full = false): { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean; printsZero: boolean } {
         const format = String(this.formattingSettings.comparisonCard.varianceFormat.value?.value || "percent");
         const noBaselineOnly = row.changePct === null && format === "percent";
         const parts: string[] = [];
@@ -1656,7 +1661,10 @@ export class Visual implements IVisual {
             varText: parts.join(" "),
             parts,
             arrow: noBaselineOnly || !shownMoves ? "" : row.change > 0 ? "\u25B2" : row.change < 0 ? "\u25BC" : "",
-            noBaselineOnly
+            noBaselineOnly,
+            // Coordinator ruling 2026-11-23 (round 3): the pill / change text of a change that prints as zero takes
+            // the neutral colour an exact zero takes, whatever the unrounded sign. The marks keep the row direction.
+            printsZero: !noBaselineOnly && !shownMoves
         };
     }
 
@@ -2542,8 +2550,11 @@ export class Visual implements IVisual {
                 // (NEXUS cycle-09 \u00A71). In absolute/both mode the raw change is
                 // still a real reading, so it keeps its arrow and direction
                 // colour and only the percent slot goes to the em-dash.
-                const { varText, arrow, noBaselineOnly } = this.formatVariance(row);
-                const badgeDirColor = noBaselineOnly ? neutralColor : textDir;
+                const { varText, arrow, noBaselineOnly, printsZero } = this.formatVariance(row);
+                // A change that prints as zero ("0.0% $0K") takes the exact-zero row's neutral pill and ink,
+                // whatever its unrounded sign (coordinator ruling 2026-11-23, round 3); the marks keep the direction.
+                const zeroText = !pageDirections ? (this.forcedOff ? neutralMark : neutralColor) : neutralColor;
+                const badgeDirColor = noBaselineOnly ? neutralColor : printsZero ? zeroText : textDir;
 
                 // Badge background pill
                 const pillWidth = badgeWidths[idx];
@@ -2587,7 +2598,8 @@ export class Visual implements IVisual {
                 // endpointLabelColorOverride above (D-06 default preserves
                 // the existing dirColor-per-row behaviour exactly).
                 const badgeSurface = compositeOver(badgeDirColor, 88, this.currentSurface);
-                const automaticBadge = noBaselineOnly ? comp.neutralColor.value.value === "#5e5d5a" : automaticDirection;
+                const automaticBadge = noBaselineOnly ? comp.neutralColor.value.value === "#5e5d5a"
+                    : printsZero ? (inkOverride && !keepColours) || comp.neutralColor.value.value === "#5e5d5a" : automaticDirection;
                 // #819 rule 3: same treatment as the endpoint-label override —
                 // a forced mode guards an explicit badge ink rather than
                 // overwriting it. The surface handed to forcedInk is the PILL,
