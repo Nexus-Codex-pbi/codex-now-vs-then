@@ -26,5 +26,9 @@ mut arrow-tip-off-now 'd", `M${nowX} ${cy}L${nowX - s * ARROW_HEAD}' 'd", `M${no
 mut arrow-head-points-backward '`M${nowX} ${cy}L${nowX - s * ARROW_HEAD} ${cy - 4.5}L${nowX - s * ARROW_HEAD} ${cy + 4.5}Z`' '`M${nowX} ${cy}L${nowX + s * ARROW_HEAD} ${cy - 4.5}L${nowX + s * ARROW_HEAD} ${cy + 4.5}Z`'
 # Desktop 1 item 1: Comet negatives use U+2212 (T25). Restoring the hyphen must be caught.
 mut minus-restored-to-hyphen 'export const MINUS = "\u2212";' 'export const MINUS = "-";'
-mut minus-tooltip-skipped 'cometMinus((rowRef.change >= 0 ? "+" : "")' '((rowRef.change >= 0 ? "+" : "")'
+# e52e660 moved the tooltip's Percentage Change text out of cometStyles.ts into the ctx.changePct closure in
+# src/visual.ts (formatChangePct through the shared formatter); the mutant follows it there (T25 'tips').
+mutrun minus-tooltip-skipped src/visual.ts comet_tests.py "" \
+  'changePct: (row) => cometMinus(this.formatChangePct(row as MetricRow)),' \
+  'changePct: (row) => (this.formatChangePct(row as MetricRow)),' "$NVT_OUT/mutation-run.json"
 mut_summary comet
