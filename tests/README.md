@@ -53,6 +53,8 @@ Starvation rule: when the requested padding leaves the content in a worse state 
 
 Rendering uses `reduced_motion: reduce` (animation and stagger durations become 0 through the clamp in `src/visual.ts`), `device_scale_factor=1`, and a settle rule: licence resolved, `document.getAnimations()` empty, two animation frames, then 150 ms.
 
+`control_compare.py` does the comparison for `control.sh`. Two classes are allowed and reported on the CONTROL line: a DOM equal only after Chrome 157's color-mix serialisation (the baselines are Chrome 152, which wrote `color-mix(in srgb, X 55%, transparent)`; 157 writes `transparent 45%`), PNG still byte-equal; and the case delta `zero-change-unsigned` in `legacy_deltas.py` (d130f59: an equal row prints `0.0%` / `Change 0%`, the certified visual printed `+0.0%` / `Change +0%`), which names its 25 cases and FAILS any of them that comes out identical without the rewrite ("registered but identical").
+
 `defect-receipts.json` records the finite-overflow defect on unchanged `main` (Infinity text, NaN attributes). It is NOT part of the control: the overflow fix is the one sanctioned difference from legacy output.
 
 ## Normalisation (`normalize.js`)
