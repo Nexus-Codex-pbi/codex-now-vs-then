@@ -1357,6 +1357,8 @@ def t33(browser):
                             bad.append(f'{tag}: {r["dom"]} of {len(FIX[fx])} rows in the DOM')
                         if r['visible'] and any(x['text'].startswith('Enlarge to see') for x in shown):
                             bad.append(f'{tag}: the Enlarge message with {r["visible"]} rows drawn')
+                        if not r['visible'] and shown and not any(x['text'].startswith('Enlarge to see') for x in shown):
+                            bad.append(f'{tag}: no row drawn and the body says {[x["text"] for x in shown]}')
                         seen['rows' if r['visible'] else 'message'] += 1
                     finally:
                         ctx.close()

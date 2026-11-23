@@ -25,7 +25,7 @@ import { VisualFormattingSettingsModel, alignSelfFor, textAlignFor, CONTENT_PADD
 import { formatValue, fixedPattern, printsNonZero, unitScale, clamp } from "./utils";
 import { formatModelNumber, formatModelNumberInUnits, formatModelNumberInUnitsCompact } from "./shared/numberFormat";
 import {
-    resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight, CATEGORY_CAP, cometMinus,
+    resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight, CATEGORY_CAP, cometMinus, enlargeText,
     CometContext, CometRow, RowColors, TextStyle,
 } from "./cometStyles";
 
@@ -861,7 +861,7 @@ export class Visual implements IVisual {
             .attr("font-size", "14px")
             .attr("fill", ink)
             .attr("font-family", "Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
-            .text(`Enlarge to see ${n} ${n === 1 ? "row" : "rows"}`);
+            .text(enlargeText(n));
         this.fitEmptyMessage(width, height);
     }
 
@@ -2096,7 +2096,7 @@ export class Visual implements IVisual {
             if (width >= 180 && this.contentFreeHeight() >= 24) {
                 this.svg.append("text").attr("x", width / 2).attr("y", 18)
                     .attr("text-anchor", "middle").attr("font-size", "12px")
-                    .attr("fill", valColor).text("Not enough space");
+                    .attr("fill", valColor).text(enlargeText(rows.length));
             }
             return false;
         }

@@ -477,13 +477,18 @@ function drawAxis(ctx: CometContext, chartLeft: number, chartWidth: number, rows
     };
 }
 
+/** Round 6: every style prints one wording when its body cannot draw (the small-card message). */
+export function enlargeText(n: number): string {
+    return `Enlarge to see ${n} ${n === 1 ? "row" : "rows"}`;
+}
+
 /** The "not enough space" fallback, same wording and conditions as the dumbbell. */
 function notEnoughSpace(ctx: CometContext, clientHeightFree: number): false {
     ctx.svg.append("title").text("Not enough space to show comparison");
     if (ctx.width >= 180 && clientHeightFree >= 24) {
         ctx.svg.append("text").attr("x", ctx.width / 2).attr("y", 18)
             .attr("text-anchor", "middle").attr("font-size", "12px")
-            .attr("fill", ctx.hc.active ? ctx.hc.color : ctx.val.color).text("Not enough space");
+            .attr("fill", ctx.hc.active ? ctx.hc.color : ctx.val.color).text(enlargeText(ctx.rows.length));
     }
     return false;
 }
