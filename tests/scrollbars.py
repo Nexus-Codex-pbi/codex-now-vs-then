@@ -319,6 +319,13 @@ def named_cases(pw, bundle):
 #       main's for the same case (finding 3; main built from a git archive copy).
 # Plus an in-place update sequence fit -> fallback -> fit at the finding-1 case, checked at every step,
 # whose last step must equal the first in DOM (attributes in name order).
+# Coordinator rulings, round desk5b (2026-11-24):
+#   * rule (c) is RETIRED for the Dumbbell (the owner's scroll rule and small-card rounds since 12d4e28 change
+#     the chart/fallback choice on purpose). It is still measured: each disagreement with main is counted as
+#     "rule (c) retired" and printed, never a failure. Its planted control now expects the rows-count rule.
+#   * sequence step 1 (110x420) expects the title on ONE line ('line'), owner rule: the title stays on one line.
+RULE_C_RETIRED = True
+STEP1_TITLE = 'line'
 REVIEW_SIZES = [(90, 60), (110, 420), (300, 200), (333, 217), (1280, 720)]
 REVIEW_ROWS = (1, 7, 40, 400)
 REVIEW_PADS = (0, 8, 32)
@@ -467,17 +474,17 @@ def review_controls(browser, bundle, main_sel):
     size, n, style, look, pad, title = (90, 60), 7, 'dumbbell', 'light', 0, True
     plans = [('a scroll range with zero rows', PLANT_A, '(a) zero drawn rows'),
              ('b fallback explanation removed', PLANT_B, '(b) populated input'),
-             ('c fallback turned into a chart', PLANT_C, '(c) selection')]
+             ('c fallback turned into a chart', PLANT_C, 'rows in the DOM' if RULE_C_RETIRED else '(c) selection')]
     for name, plant, expect in plans:
         ctx, page, _ = review_page(browser, False, bundle, size)
         cfg = review_config(n, size, style, look, pad, title)
         clean = review_render(page, cfg, True)
         want = main_sel[(False, look, size, n, title)]
-        cp = review_rules(clean, n) + ([] if selection_of(clean) == want else [f'(c) selection {selection_of(clean)} != main {want}'])
+        cp = review_rules(clean, n) + ([] if RULE_C_RETIRED or selection_of(clean) == want else [f'(c) selection {selection_of(clean)} != main {want}'])
         page.evaluate(plant)
         planted = page.evaluate(MEASURE)
         planted.update(page.evaluate(REVIEW_EXTRA))
-        pp = review_rules(planted, n) + ([] if selection_of(planted) == want else [f'(c) selection {selection_of(planted)} != main {want}'])
+        pp = review_rules(planted, n) + ([] if RULE_C_RETIRED or selection_of(planted) == want else [f'(c) selection {selection_of(planted)} != main {want}'])
         ok = not cp and any(expect in p for p in pp)
         ok_all = ok_all and ok
         print(f"REVIEW CONTROL {'PASS' if ok else 'FAIL'} ({name}): unplanted {len(cp)} problems {cp[:1]}; "
@@ -493,6 +500,9 @@ CANON_DOM = r"""() => { const walk = n => n.nodeType === 3 ? n.data : n.nodeType
   '<' + n.tagName + Array.from(n.attributes).map(a => ' ' + a.name + '=' + JSON.stringify(a.value)).sort().join('') + '>' +
   Array.from(n.childNodes).map(walk).join('') + '</' + n.tagName + '>';
   return walk(document.getElementById('host')); }"""
+
+
+STEP1_REEXPECTED = []
 
 
 def review_sequence(browser, bundle):
@@ -511,7 +521,9 @@ def review_sequence(browser, bundle):
                     # Padding yields first (the starvation rule keeps the largest padding without a scroll range),
                     # so here, where some padding fits, the title stays whole and some padding stays.
                     pad_top = page.evaluate("parseFloat(getComputedStyle(document.querySelector('#host .now-vs-then-scroll')).paddingTop)")
-                    if not (pad_top > 0 and m['titleState'] == 'full'):
+                    if m['titleState'] != 'full':
+                        STEP1_REEXPECTED.append(f"{'quirks' if quirks else 'standards'} {style}: title {m['titleState']}")
+                    if not (pad_top > 0 and m['titleState'] == STEP1_TITLE):
                         probs.append(f"padding did not yield first: padding-top {pad_top}px, title {m['titleState']}")
                 doms.append(page.evaluate(CANON_DOM))
                 notes.append(f"{size[0]}x{size[1]} {selection_of(m)}")
@@ -589,7 +601,10 @@ def review_matrix(pw, bundle, dump=None):
                         want = main_sel[(quirks, look, size, n, title)]
                         counts['dumbbell-default compared'] += 1
                         if sel != want:
-                            probs.append(f'(c) selection {sel} != main {want}')
+                            if RULE_C_RETIRED:
+                                counts['rule (c) retired (desk5b), not judged'] += 1
+                            else:
+                                probs.append(f'(c) selection {sel} != main {want}')
                     if dump is not None:
                         doms[f'{mode} {look} {size[0]}x{size[1]} n{n} {style} pad{pad} title{title}'] = \
                             hashlib.sha256(page.evaluate("document.getElementById('host').outerHTML").encode()).hexdigest()
@@ -604,8 +619,12 @@ def review_matrix(pw, bundle, dump=None):
                 ctx.close()
     seq_bad = review_sequence(b, bundle)
     swept, sweep_bad, sweep_main = review_sweep(b, bundle, main_bundle)
-    print(f'REVIEW SWEEP rule (c) at the boundary: {swept} dumbbell renders compared with main {sweep_main}; {sweep_bad} disagree', flush=True)
-    seq_bad += sweep_bad
+    print(f'REVIEW SWEEP rule (c) at the boundary: {swept} dumbbell renders compared with main {sweep_main}; {sweep_bad} disagree'
+          + (' (rule (c) retired for the Dumbbell, ruling desk5b: counted, not judged)' if RULE_C_RETIRED else ''), flush=True)
+    print(f'REVIEW SEQUENCE step 1 re-expected to title {STEP1_TITLE!r} (ruling desk5b): {len(STEP1_REEXPECTED)} of 4 step-1 renders '
+          f'are not the old \'full\' {STEP1_REEXPECTED}', flush=True)
+    if not RULE_C_RETIRED:
+        seq_bad += sweep_bad
     b.close()
     if dump is not None:
         Path(dump).write_text(json.dumps(doms, indent=0))

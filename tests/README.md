@@ -71,3 +71,9 @@ What it cannot see: computed styles that come from CSS files (this work does not
 * Localisation returns the key, so tests can assert on a resource key.
 * Receipts: per-instance `started`, `finished`, `failed`, `selectCalls`, `tooltipShows`, `contextMenus`, `persistCalls`.
 * `fixtures.json` encodes `undefined`, `Infinity`, `NaN`, `MAX_VALUE` and `false` as tagged strings (`@@undef`, `@@Inf`, `@@NaN`, `@@MAX`, `@@false`) that `host.js` decodes.
+
+## Coordinator rulings, round desk5b (2026-11-24)
+
+* Review matrix rule (c) (the Dumbbell's chart/fallback choice equals certified main 12d4e28 with the new settings absent) is retired for the Dumbbell: `tests/scrollbars.py` still measures it and prints the count as "rule (c) retired (desk5b), not judged"; the boundary sweep prints its disagreements but does not fail; planted control c now expects the rows-count rule.
+* Review sequence step 1 (110x420) expects the title on one line (`data-nvt-fit="line"`): owner rule, the title stays on one line.
+* (Recorded for the suite) Zone Gauge: the shorter Pressure Dial needle (e725e15) is accepted and goes to the owner's Desktop pass; he may veto.
