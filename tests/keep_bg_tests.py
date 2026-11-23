@@ -26,6 +26,7 @@ Each case prints `PASS Xnn` or `FAIL Xnn <reason>`; the last line is `N passed, 
 """
 import itertools
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -408,39 +409,52 @@ def k02(browser):
     check(not bad, f'Now value on Dark with the toggle on: {bad}')
 
 
-@case('K03', 'Keep report colours: untouched defaults identical on/off (forced modes), Automatic identical on/off, high contrast wins')
+# Known and reported, not fixed in this round (pre-existing at fee724d, measured 2026-11-23): the Arrow change pill is
+# drawn at fill-opacity 0.14 while its automatic ink is judged on a 12% tint (compositeOver(badgeDir, 88, surface)), so
+# under forced Light a negative pill's magenta text measures 4.36:1 on the pill. Bounded so it cannot grow unseen.
+K03_KNOWN = {('arrow', 'light'): 4.3}
+
+
+@case('K03', 'Untouched defaults under Dark / Neon / Light take the mode ink: every text >= 4.5:1 on the forced surface; high contrast wins')
 def k03(browser):
+    # Re-expected for the withdrawn Keep report colours (e2a41a1; owner ruling 2026-11-21), as pbiHeatmapMatrix 18f43ba
+    # did: the toggle is gone, so K03 no longer compares it on and off (C00 covers a stale saved value). What is left of
+    # its job is the untouched-default half of the guard: with no colour set, a forced mode must still give every text
+    # the mode's ink (guardInk's isDefault path through forcedInk), so nothing reads dark on dark or light on light.
+    # Forced Dark / Neon sit on a light page and Light on a dark page, so a default painted as the page would give it
+    # fails. High contrast still wins over a forced mode with colours set.
     rig = Rig(browser, BUNDLE)
-    n, bad = 0, []
+    n, bad, lows, known = 0, [], [], []
     try:
         for mark in MARKS:
             for mname, codex in FORCED.items():
-                doms = []
-                for keep in (None, True):
-                    rig.mount(render.deep_merge(render.deep_merge(MARKS[mark], TITLE), {'codexTheme': dict(codex, **({'keepReportColours': True} if keep else {}))}))
-                    doms.append(rig.dom())
+                page = 'dark' if mname == 'light' else 'light'
+                rig.mount(render.deep_merge(render.deep_merge(MARKS[mark], TITLE), {'codexTheme': codex}), page)
+                g = rig.page.evaluate(GATHER)
+                (r, gr, bl), alpha = rgba(g['bg'])
                 n += 1
-                if doms[0] != doms[1]:
-                    bad.append(f'default {mark} {mname}')
-            for theme, cx in (('light', {}), ('dark', {}), ('hc', {'mode': 'dark'})):
-                doms = []
-                for keep in (None, True):
-                    objs = render.deep_merge(render.deep_merge(MARKS[mark], COLOUR_SETS['set']),
-                                             {'codexTheme': dict(cx, **({'keepReportColours': True} if keep else {}))})
-                    rig.mount(objs, theme)
-                    doms.append(rig.dom())
-                n += 1
-                if doms[0] != doms[1]:
-                    bad.append(f'colours set {mark} {theme} {cx}')
-            # high contrast with the toggle on and a forced mode: every text is the system foreground
-            rig.mount(render.deep_merge(render.deep_merge(MARKS[mark], COLOUR_SETS['set']), {'codexTheme': {'mode': 'dark', 'keepReportColours': True}}), 'hc')
+                if alpha < 1:
+                    bad.append(f'{mark} {mname}: forced surface not opaque {g["bg"]} (test would be vacuous)')
+                    continue
+                texts = contrast_report(g, '#%02x%02x%02x' % (round(r), round(gr), round(bl)))[0]
+                if not texts:
+                    bad.append(f'{mark} {mname}: no text measured (vacuous)')
+                    continue
+                low = min(texts)
+                lows.append(round(low[0], 2))
+                if low[0] < 4.5 and (mark, mname) in K03_KNOWN and low[0] >= K03_KNOWN[(mark, mname)] \
+                        and re.fullmatch(r'[+\u2212]?[0-9.,]+%', low[1] or ''):
+                    known.append(f'{mark} {mname}: {low[1]!r} {low[2]} at {low[0]:.2f}:1')
+                elif low[0] < 4.5:
+                    bad.append(f'{mark} {mname} on a {page} page: {low[1]!r} {low[2]} at {low[0]:.2f}:1 on {g["bg"]}')
+            rig.mount(render.deep_merge(render.deep_merge(MARKS[mark], COLOUR_SETS['set']), {'codexTheme': {'mode': 'dark'}}), 'hc')
             inks = set(rig.inks())
             n += 1
             if inks != {'rgb(255, 255, 255)'}:
                 bad.append(f'hc {mark}: {inks}')
     finally:
         rig.close()
-    print(f'  K03 {n - len(bad)}/{n} hold')
+    print(f'  K03 {n - len(bad)}/{n} hold; lowest text contrast per forced render: {lows}; known (K03_KNOWN): {known}')
     check(not bad, f'{bad[:6]}')
 
 

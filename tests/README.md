@@ -19,7 +19,7 @@ python3 tests/padding_tests.py            # Content padding tests P01-P07 (P01 b
 bash tests/padding_mutations.sh           # can P02-P06 fail? one source mutation each
 python3 tests/padding_measure.py          # print the canvas and ink insets per mode / side / size
 python3 tests/keep_bg_tests.py            # C00 head control, Keep report colours K01-K04, Show Background B01-B05
-bash tests/keep_bg_mutations.sh           # can K01-K04 / B01-B05 fail? one source mutation each (MA1-MA5, MB1-MB6, MC1-MC7, MK1-MK3)
+bash tests/keep_bg_mutations.sh           # can K01-K04 / B01-B05 fail? one source mutation each (MA1, MA3-MA5 (MA2 retired with the withdrawn toggle), MB1-MB6, MC2-MC7, MK1-MK3)
 python3 tests/keep_bg_sheets.py           # the two review contact sheets (tests/screenshots/)
 python3 tests/schema_check.py             # capabilities vs d8742a2: only the listed properties added, order kept
 bash tests/comet_mutations.sh             # can the Comet tests T04-T24 fail? seven source mutations

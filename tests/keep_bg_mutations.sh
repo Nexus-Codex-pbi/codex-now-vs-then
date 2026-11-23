@@ -10,14 +10,18 @@ export NVT_OUT="${NVT_OUT:-/tmp/nvt-comet-harness}"
 mut_refuse_dirty
 ONLY=" $* "
 V=src/visual.ts
-S=src/settings.ts
 mut() {
   [ "$ONLY" = "  " ] || [[ "$ONLY" == *" ${1%%-*} "* ]] || return 0
   mutrun "$1" "$3" keep_bg_tests.py "$2" "$4" "$5" "$NVT_OUT/keep-bg-mutation.json"
 }
 # A: Keep report colours
 mut MA1-keep-ignored K01,K02 $V 'if (!isDefault && codex.mode !== "auto" && this.formattingSettings.codexTheme.keepsReportColours()) return userHex;' 'void 0;'
-mut MA2-keep-in-auto-only K01 $S 'return this.currentMode() !== "auto" && this.keepReportColours.value === true;' 'return this.currentMode() === "auto" && this.keepReportColours.value === true;'
+# MA2-keep-in-auto-only is retired (dead anchor): it inverted the mode test beside the keepReportColours toggle in
+# settings.ts, and e2a41a1 (owner ruling 2026-11-21) removed the toggle, so keepsReportColours() is now only
+# `this.currentMode() !== "auto"` and there is no "keep only in Automatic" variant left to write. A set colour
+# losing its as-set paint under a forced mode is MA1's mutant (K01, K02).
+# MA3: K03 was re-expected for the withdrawn toggle (untouched defaults take the mode ink, >= 4.5:1 on the forced
+# surface); dropping the isDefault test paints the defaults as given, which K03 must catch.
 mut MA3-keep-takes-defaults K03 $V 'if (!isDefault && codex.mode !== "auto" && this.formattingSettings.codexTheme.keepsReportColours()) return userHex;' 'if (codex.mode !== "auto" && this.formattingSettings.codexTheme.keepsReportColours()) return userHex;'
 mut MA4-direction-keep-ignored-dumbbell K01 $V 'const automaticDirection = (inkOverride && !keepColours) || (row.direction === "positive"
                 ? comp.positiveColor.value.value === "#007064" && !isFxResolved(resolvedPositiveColor,' 'const automaticDirection = inkOverride || (row.direction === "positive"
