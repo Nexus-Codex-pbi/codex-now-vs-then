@@ -618,25 +618,30 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
 
     // Columns present, joined by gaps: the pill follows the badge setting; the Then and Now
     // value columns follow Show Now/Then Labels.
-    const columnsW = (withThen: boolean): number => {
+    const columnsW = (withThen: boolean, withNow: boolean): number => {
         const pieces: number[] = [];
         if (ctx.showBadge) pieces.push(pillW);
-        if (ctx.showLabels) pieces.push(nowW);
-        if (ctx.showLabels && withThen) pieces.push(thenW);
+        if (ctx.showLabels && withNow) pieces.push(nowW);
+        if (ctx.showLabels && withNow && withThen) pieces.push(thenW);
         return pieces.reduce((a, b) => a + b, 0) + gap * Math.max(0, pieces.length - 1);
     };
-    const trailingGap = ctx.showBadge || ctx.showLabels ? gap : 0;
-    let chosen: { catW: number; showThen: boolean; chartLeft: number; chartRight: number } | null = null;
-    const arrowAttempts = [{ frac: 0.35, then: true }, { frac: 0.35, then: false }, { frac: 0.25, then: false }];
+    let chosen: { catW: number; showThen: boolean; showNow: boolean; chartLeft: number; chartRight: number } | null = null;
+    // Round 7: a last step drops the Now value column while the change pill stays (the Now value stays in the
+    // row's tooltip and accessible name), so a narrow card draws its rows rather than the Enlarge message
+    // (owner sample, 300 px wide: the third step left a 48 px plot). Only with the pill on: without it the
+    // Now value is the row's only reading and is kept.
+    const arrowAttempts = [{ frac: 0.35, then: true, now: true }, { frac: 0.35, then: false, now: true },
+        { frac: 0.25, then: false, now: true }, { frac: 0.25, then: false, now: !ctx.showBadge }];
     for (const [level, attempt] of arrowAttempts.entries()) {
         const catW = categoryWidth(ctx, attempt.frac);
         const chartLeft = MARGIN.left + catW + 8;
-        const chartRight = ctx.width - MARGIN.right - columnsW(attempt.then) - trailingGap;
-        chosen = { catW, showThen: attempt.then && ctx.showLabels, chartLeft, chartRight };
+        const trailing = ctx.showBadge || (ctx.showLabels && attempt.now) ? gap : 0;
+        const chartRight = ctx.width - MARGIN.right - columnsW(attempt.then, attempt.now) - trailing;
+        chosen = { catW, showThen: attempt.then && attempt.now && ctx.showLabels, showNow: attempt.now && ctx.showLabels, chartLeft, chartRight };
         ctx.layoutLevel = level;
         if (chartRight - chartLeft >= MIN_CHART) break;
     }
-    const { catW, showThen, chartLeft, chartRight } = chosen;
+    const { catW, showThen, showNow, chartLeft, chartRight } = chosen;
     const chartWidth = chartRight - chartLeft;
     if (chartWidth < MIN_CHART) return notEnoughSpace(ctx, clientHeightFree);
 
@@ -644,8 +649,8 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
     let cursor = ctx.width - MARGIN.right;
     const pillX = ctx.showBadge ? cursor - pillW : cursor;
     if (ctx.showBadge) cursor = pillX - gap;
-    const nowCx = ctx.showLabels ? cursor - nowW / 2 : 0;
-    if (ctx.showLabels) cursor -= nowW;
+    const nowCx = showNow ? cursor - nowW / 2 : 0;
+    if (showNow) cursor -= nowW;
     const thenCx = showThen ? cursor - gap - thenW / 2 : 0;
 
     const rowsTop = MARGIN.top + headerH;
@@ -660,7 +665,7 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
             ctx.fitLabel(t.node(), colW);
         };
         if (showThen) header(thenHead, thenCx, thenW, "nvt-col-head");
-        if (ctx.showLabels) header(nowHead, nowCx, nowW, "nvt-col-head");
+        if (showNow) header(nowHead, nowCx, nowW, "nvt-col-head");
         if (ctx.showBadge) header("CHANGE", pillX + pillW / 2, pillW, "nvt-col-head");
     }
     const fittedCats = fitCategories(ctx, rows.map(() => catW - 8));
@@ -706,7 +711,7 @@ export function renderArrow(ctx: CometContext, clientHeightFree: number): boolea
         if (showThen) {
             text(g, ctx, ctx.fmt(row.thenValue, row), thenCx, cy, ctx.then, "middle", true, "nvt-then-value");
         }
-        if (ctx.showLabels) {
+        if (showNow) {
             text(g, ctx, ctx.fmt(row.nowValue, row), nowCx, cy, { ...ctx.val, color: col.nowInk }, "middle", true, "nvt-now-value");
         }
 

@@ -1316,6 +1316,21 @@ SMALL_CARD_JS = r"""() => {
   return {visible: rows.length, whole, texts, dom};
 }"""
 SMALL_CARD_TITLE = {'titleSettings': {'showTitle': True, 'titleText': 'CODEX NOW VS THEN', 'titleAlign': 'center'}}
+# Round 7: the owner's sample report (reconstructed: its DataModel is compressed): six rows with per-row Format and
+# Direction and a target band, and the sample's own settings.
+OWNER_ROWS = [
+    {'category': 'Revenue', 'now': 1284350.75, 'then': 1150000, 'format': 'currency', 'direction': 'upIsGood', 'low': 1, 'high': 1},
+    {'category': 'Orders', 'now': 18420, 'then': 17105, 'format': 'number', 'direction': 'upIsGood', 'low': 1, 'high': 1},
+    {'category': 'Conversion', 'now': 3.4, 'then': 3.1, 'format': 'percent', 'direction': 'upIsGood', 'low': 1, 'high': 1},
+    {'category': 'Avg Order Value', 'now': 69.73, 'then': 67.23, 'format': 'currency', 'direction': 'upIsGood', 'low': 1, 'high': 1},
+    {'category': 'Returns', 'now': 412, 'then': 455, 'format': 'number', 'direction': 'downIsGood', 'low': 1, 'high': 1},
+    {'category': 'Cost per Lead', 'now': 42.1, 'then': 38.75, 'format': 'currency', 'direction': 'downIsGood', 'low': 1, 'high': 1},
+]
+OWNER_OBJ = {'titleSettings': {'showTitle': True, 'titleText': 'CODEX NOW VS THEN', 'titleAlign': 'center'},
+             'axisSettings': {'axisMode': 'perCategory', 'showAxisTitles': True, 'xAxisTitle': 'Now vs Then', 'perCategoryPadding': 21},
+             'labelSettings': {'endpointLabelBold': True},
+             'comparisonSettings': {'connectorWidth': 3, 'showVarianceBadge': True},
+             'styleSettings': {'rowSpacing': 0, 'trackHeight': 6}, 'cardSignature': {'style': 'flatBar'}, 'visualBorder': {'show': True}}
 
 
 def t33(browser):
@@ -1360,9 +1375,23 @@ def t33(browser):
                         seen['rows' if r['visible'] else 'message'] += 1
                     finally:
                         ctx.close()
+    # Round 7 item 2: the message is shown only when one row cannot fit, never because all rows do not. The owner's
+    # sample in every style draws rows at 300x200 and 400x250 (b1a1194: Arrow at 300x200 said "Enlarge to see 6 rows").
+    for mode in MODES:
+        for theme in ('light', 'dark'):
+            for w, h in ((300, 200), (400, 250)):
+                ctx, page, errors = mount(browser, OWNER_ROWS, mode, theme, objects=OWNER_OBJ, extra={'width': w, 'height': h})
+                try:
+                    n += 1
+                    tag = f'owner/{mode}/{theme}/{w}x{h}'
+                    r = page.evaluate(SMALL_CARD_JS)
+                    if errors or not r['whole'] or r['dom'] != len(OWNER_ROWS) or any(x['text'].startswith('Enlarge to see') for x in r['texts']):
+                        bad.append(f'{tag}: rows drawn {r["visible"]} whole {r["whole"]} in DOM {r["dom"]} texts {[x["text"] for x in r["texts"]][:3]} errors {errors[:1]}')
+                finally:
+                    ctx.close()
     for b in bad:
         print(f'  T33 {b[:160]}')
-    print(f'  T33 {n - len(bad)}/{n} small cards hold (2 fixtures x 4 modes x 2 themes x 120x80, 160x100, 200x120)')
+    print(f'  T33 {n - len(bad)}/{n} small cards hold (2 fixtures x 4 modes x 2 themes x 120x80, 160x100, 200x120; owner x 4 modes x 2 themes x 300x200, 400x250)')
     print(f'  T33 bodies: {seen["rows"]} draw rows (one or more whole) that scroll, {seen["message"]} say Enlarge to see N rows')
     check(seen['rows'] and seen['message'], f'T33 would be vacuous: {seen}')
     check(not bad, f'{len(bad)} fail: {bad[:6]}')
