@@ -3,7 +3,7 @@
 ## Unreleased
 
 - A title stays on its one line while the title and one row fit, and the rows scroll under it; the title gives way only when the title and one row cannot both fit (Desktop build a8eacee dropped the Arrow title on a 300x200 card).
-- Dumbbell, Tapered and Arrow on a small card: the names narrow and the value labels give way before the card says "Enlarge to see N rows", so the rows draw and scroll; the message is left for a card where one row cannot fit (Desktop build a8eacee showed "Enlarge to see 7 rows" for the 7-row sample on a 300x200 Dumbbell).
+- Dumbbell, Tapered and Arrow on a small card: the names narrow and the value labels give way before the card says "Enlarge to see N rows", so the rows draw and scroll; the message is left for a card where one row cannot fit; content padding gives way before the names or the value labels do (Desktop build a8eacee showed "Enlarge to see 7 rows" for the 7-row sample on a 300x200 Dumbbell).
 - Values, changes and tooltips print through the shared number formatter; under display units, in-chart currency drops trailing zeros ("$12.5K") while tooltips and screen-reader labels keep two decimals ("$12.50K").
 - An unrecognised per-row Format value (for example "bogus") falls back to the global Value Format, as the user guide states, instead of printing a plain number; letter case and surrounding spaces no longer matter ("Currency " is currency).
 - A value or change that rounds to zero prints "0.0" instead of "-0.0" (for example -0.001 at one decimal), in the chart, tooltips and screen-reader labels.

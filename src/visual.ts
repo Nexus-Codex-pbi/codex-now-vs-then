@@ -611,7 +611,8 @@ export class Visual implements IVisual {
                 if (isDumbbell) {
                     this.svg.attr("height", this.computeContentHeight(list));
                     this.svg.attr("width", drawWidth);
-                    return { drawn: this.renderDumbbell(list, drawWidth, shouldAnimate, showAxisTitles, this.captionShed ? "" : xAxisTitleText, yAxisTitleText, theme, hc), level: 0 };
+                    const drawn = this.renderDumbbell(list, drawWidth, shouldAnimate, showAxisTitles, this.captionShed ? "" : xAxisTitleText, yAxisTitleText, theme, hc);
+                    return { drawn, level: this.dumbbellLevel };
                 }
                 // Comet: the same rows, scales, formatters and interactions, drawn by cometStyles.ts.
                 const ctx = this.buildCometContext(list, drawWidth, shouldAnimate, theme, hc);
@@ -1861,6 +1862,10 @@ export class Visual implements IVisual {
         return fitted;
     }
 
+    /** The Dumbbell's layout degradation at the last draw (0 as certified; 1 the track starts at the left
+     *  margin; 2 the value texts are left out), read by the starvation rule as a Comet's layoutLevel is. */
+    private dumbbellLevel = 0;
+
     private renderDumbbell(rows: MetricRow[], width: number, animate: boolean,
         showAxisTitles: boolean = false, xAxisTitleText: string = "", yAxisTitleText: string = "",
         theme: Theme = "dark", hc: ReturnType<typeof applyHighContrast> = applyHighContrast(null)): boolean {
@@ -2060,10 +2065,13 @@ export class Visual implements IVisual {
         // tooltip and accessible name; the Then / Now captions stay). Only when even that leaves no plot is the
         // card too small. A layout that fits as certified is drawn exactly as before.
         let showValues = true;
+        this.dumbbellLevel = 0;
         if (chartWidth < minChart || !certifiedChart) {
             chartLeft = margin.left;
             chartWidth = chartRight - chartLeft;
             if (chartWidth < minChart) showValues = false;
+            // a degradation for the starvation rule (padScore): padding yields before the names or the values do
+            this.dumbbellLevel = showValues ? 1 : 2;
             if (chartWidth < (showValues ? minChart : Math.max(dotRadius * 2 + 16, captionWidth))) {
                 // Round 7: one presentation. The visible message is drawn by the caller (drawEnlargeMessage: centred,
                 // mode ink, title one line), the same at every size; the renderer writes only the accessible name.
