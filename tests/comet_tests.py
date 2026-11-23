@@ -1297,6 +1297,59 @@ def t32(browser):
                 ctx.close()
 
 
+SMALL_CARD_JS = r"""() => {
+  const root = NVT.instances.host.root;
+  const sc = root.querySelector('.now-vs-then-scroll'); const r = sc.getBoundingClientRect();
+  const top = r.top + sc.clientTop, bot = top + sc.clientHeight, left = r.left + sc.clientLeft, right = left + sc.clientWidth;
+  const t = root.querySelector('.now-vs-then-title'); const tb = t.getBoundingClientRect();
+  const rows = Array.from(root.querySelectorAll('.metric-row')).map(e => e.getBoundingClientRect())
+    .filter(b => b.height > 0 && b.bottom > top + 0.5 && b.top < bot - 0.5);
+  const whole = rows.filter(b => b.top >= top - 0.5 && b.bottom <= bot + 0.5 && b.left >= left - 0.5 && b.right <= right + 0.5).length;
+  const texts = Array.from(root.querySelectorAll('svg.now-vs-then-svg text')).filter(e => !e.closest('.metric-row'))
+    .map(e => [e, e.getBoundingClientRect()]).filter(([e, b]) => b.height > 0 && b.width > 0 && (e.textContent || '').trim()
+      && b.bottom > top + 0.5 && b.top < bot - 0.5)
+    .map(([e, b]) => ({text: (e.textContent || '').trim(), inside: b.top >= top - 0.5 && b.bottom <= bot + 0.5 && b.left >= left - 0.5 && b.right <= right + 0.5,
+                       belowTitle: b.top >= tb.bottom - 0.5 || t.getAttribute('data-nvt-shed') === 'true'}));
+  return {visible: rows.length, whole, texts};
+}"""
+SMALL_CARD_TITLE = {'titleSettings': {'showTitle': True, 'titleText': 'CODEX NOW VS THEN', 'titleAlign': 'center'}}
+
+
+def t33(browser):
+    # Round 5 item 2: at 160x100 the owner sample drew only its wrapped title over an empty card (certified main
+    # 12d4e28 and 29c32bc alike: the rows cannot draw that narrow and the fallback writes no text under 180 px).
+    # A card too small for one row is never an empty body: it shows rows (each drawn row whole) or a visible
+    # message inside the card, under the title. Fails on 29c32bc at 160x100 and 120x80 in every mode.
+    bad = []
+    n = 0
+    for fx in ('normal', 'downgood'):
+        for mode in MODES:
+            for theme in ('light', 'dark'):
+                for w, h in ((120, 80), (160, 100), (200, 120)):
+                    ctx, page, errors = mount(browser, FIX[fx], mode, theme, objects=SMALL_CARD_TITLE,
+                                              extra={'width': w, 'height': h})
+                    try:
+                        n += 1
+                        tag = f'{fx}/{mode}/{theme}/{w}x{h}'
+                        if errors:
+                            bad.append(f'{tag}: page errors {errors[:1]}')
+                            continue
+                        r = page.evaluate(SMALL_CARD_JS)
+                        shown = [x for x in r['texts'] if x['inside'] and x['belowTitle']]
+                        if not r['visible'] and not shown:
+                            bad.append(f'{tag}: empty body (texts {r["texts"]})')
+                        if r['visible'] != r['whole']:
+                            bad.append(f'{tag}: {r["visible"] - r["whole"]} of {r["visible"]} drawn rows cut')
+                        if any(not x['inside'] for x in r['texts']):
+                            bad.append(f'{tag}: text outside the card {r["texts"]}')
+                    finally:
+                        ctx.close()
+    for b in bad:
+        print(f'  T33 {b[:160]}')
+    print(f'  T33 {n - len(bad)}/{n} small cards hold (2 fixtures x 4 modes x 2 themes x 120x80, 160x100, 200x120)')
+    check(not bad, f'{len(bad)} fail: {bad[:6]}')
+
+
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
          ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12),
@@ -1314,7 +1367,8 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T29', 'batched category fit is the longest prefix that fits', t29),
          ('T30', 'a value that rounds to zero never prints a signed zero', t30),
          ('T31', 'a change that prints as zero carries no sign and no arrow', t31),
-         ('T32', 'a change that prints as zero takes the neutral pill and ink', t32)]
+         ('T32', 'a change that prints as zero takes the neutral pill and ink', t32),
+         ('T33', 'a card too small for one row is never an empty body; every drawn row whole', t33)]
 
 
 def main():

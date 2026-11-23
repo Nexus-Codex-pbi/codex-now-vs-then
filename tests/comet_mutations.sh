@@ -31,4 +31,8 @@ mut minus-restored-to-hyphen 'export const MINUS = "\u2212";' 'export const MINU
 mutrun minus-tooltip-skipped src/visual.ts comet_tests.py "" \
   'changePct: (row) => cometMinus(this.formatChangePct(row as MetricRow)),' \
   'changePct: (row) => (this.formatChangePct(row as MetricRow)),' "$NVT_OUT/mutation-run.json"
+# Round 5 item 2 (T33): a card too small for one row says "Enlarge to see N rows"; dropping the message must be caught.
+mutrun small-card-empty-body src/visual.ts comet_tests.py T33 \
+  'if (this.svg.select("text").empty()) this.drawEnlargeMessage(sc, rows.length, theme);' \
+  'if (this.svg.select("text").empty() && rows.length < 0) this.drawEnlargeMessage(sc, rows.length, theme);' "$NVT_OUT/mutation-run.json"
 mut_summary comet

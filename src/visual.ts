@@ -653,35 +653,57 @@ export class Visual implements IVisual {
                     return contentH;
                 });
                 const free = Math.max(0, this.contentFreeHeight());
-                // Below the minimum (not even the first row fits the room): draw at the size one row
-                // needs and scale down uniformly with a viewBox; the other rows follow and scroll.
+                // Round 5 item 2: a small card is one whose room cannot hold two whole rows while the rows
+                // do not all fit (or not even the first row fits). Its rows are not scrolled (one row and a
+                // half-drawn second is not a usable scroll): see the small-card branch below. A card that holds
+                // two rows or more keeps the certified scroll (Desktop round 2).
                 const h1 = heightOf(rows.slice(0, 1));
-                const scale = free < h1 - 0.5 && h1 > 0 ? free / h1 : 1;
+                const h2 = rows.length > 1 ? heightOf(rows.slice(0, 2)) : h1;
+                const small = (free < h1 - 0.5 && h1 > 0) || (rows.length > 1 && contentH > free + 0.5 && free < h2 - 0.5);
                 // The scrollbar (if any) takes its width before the width is read: the svg gets its final
                 // height first, so a horizontal scroll range never opens (same order as the certified build).
-                this.svg.attr("height", contentH * scale);
+                this.svg.attr("height", small ? 0 : contentH);
                 const drawWidth = Math.max(0, sc.clientWidth - p.left - p.right);
                 let result: { drawn: boolean; level: number };
                 let fitLevel = 0;
-                if (scale === 1) {
+                let smallCard = false;
+                if (!small) {
                     result = draw(rows, drawWidth);
-                } else if (scale > 0) {
-                    const virtualW = drawWidth / scale;
-                    this.freeHeightOverride = h1;
-                    try {
-                        result = draw(rows, virtualW);
-                    } finally {
-                        this.freeHeightOverride = null;
+                } else if (free > 0) {
+                    // Round 5 item 2 (small card): below the minimum the rows are no longer scaled down and
+                    // scrolled with one half drawn. The title gives up its wrap first (one ellipsized line);
+                    // then as many WHOLE rows as fit are drawn at their own size with an "N more" line for the
+                    // rest; when not even one fits, the body says "Enlarge to see N rows" (drawEnlargeMessage).
+                    smallCard = true;
+                    const titleFlows = this.titleEl.style.display !== "none" && this.titleEl.getAttribute("data-nvt-shed") !== "true";
+                    if (titleFlows && this.titleEl.getAttribute("data-nvt-fit") !== "line") this.chromeToLine(this.titleEl);
+                    // The axis caption and the tick-label row yield before a row does (chromeSteps order).
+                    this.captionShed = true;
+                    this.ticksShed = true;
+                    const room = Math.max(0, this.contentFreeHeight());
+                    const moreH = 18;
+                    let keep = rows.length;
+                    while (keep > 0 && heightOf(rows.slice(0, keep)) + (keep < rows.length ? moreH : 0) > room + 0.5) keep--;
+                    result = { drawn: false, level: 0 };
+                    if (keep > 0) {
+                        const kept = rows.slice(0, keep);
+                        result = draw(kept, drawWidth);
+                        if (result.drawn && keep < rows.length) {
+                            const keptH = heightOf(kept);
+                            this.svg.attr("height", keptH + moreH);
+                            this.svg.append("text").classed("nvt-rows-more", true)
+                                .attr("x", 16).attr("y", keptH + moreH / 2)
+                                .attr("dominant-baseline", "central")
+                                .attr("font-size", "11px").attr("font-style", "italic")
+                                .attr("font-family", "Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
+                                .attr("fill", this.isHighContrast ? this.highContrastForeground : this.secondaryInk())
+                                .text(`${rows.length - keep} more`);
+                        }
                     }
                     if (!result.drawn) {
-                        // Too narrow even at the virtual size: the native Not-enough-space screen,
-                        // judged at the real width.
                         this.resetSvg();
-                        result = draw(rows, drawWidth);
-                    } else {
-                        this.svg.attr("viewBox", `0 0 ${virtualW} ${contentH}`)
-                            .attr("preserveAspectRatio", "xMinYMin meet")
-                            .attr("width", drawWidth).attr("height", contentH * scale);
+                        this.svg.append("title").text(FALLBACK_TITLE);
+                        result = { drawn: false, level: 0 };
                     }
                     fitLevel = FIT_SCALED;
                 } else {
@@ -691,7 +713,7 @@ export class Visual implements IVisual {
                     result = { drawn: false, level: 0 };
                 }
                 const fitted = [this.titleEl, ...this.notices()].some(el => el.hasAttribute("data-nvt-fit"));
-                if (!result.drawn && (yielded || fitted)) {
+                if (!result.drawn && !smallCard && (yielded || fitted)) {
                     // The chart does not draw at all (too narrow), so nothing is gained by yielding or fitting
                     // the chrome: the Not-enough-space screen keeps the chrome as the certified visual draws
                     // it when that fits the box whole, and otherwise as fitChrome alone leaves it.
@@ -738,7 +760,11 @@ export class Visual implements IVisual {
                 // The fallback is sized here, not after the padding search (review 2, finding 1), so the
                 // scroll range the search judges is the settled one: after the svg takes the room left under
                 // the title, the gutter changes and the title rewraps.
-                if (!result.drawn) this.sizeFallback(sc);
+                if (!result.drawn) {
+                    this.sizeFallback(sc);
+                    // Round 5 item 2: a card too small for one row never leaves an empty body.
+                    if (this.svg.select("text").empty()) this.drawEnlargeMessage(sc, rows.length, theme);
+                }
                 this.appendShedTitle();
                 return { rendered: result.drawn, level: result.level + fitLevel, fallbackText: !this.svg.select("text").empty(),
                     scrolls: result.drawn ? sc.scrollHeight > sc.clientHeight : this.hasScrollRange(sc) };
@@ -832,6 +858,36 @@ export class Visual implements IVisual {
         const p = this.contentPadding;
         this.svg.attr("height", Math.max(0, this.contentFreeHeight()));
         this.svg.attr("width", Math.max(0, sc.clientWidth - p.left - p.right));
+    }
+
+    /** Round 5 item 2 (owner sample at 160x100 drew the wrapped title over an empty card): when not one row
+     *  can be drawn and the fallback wrote no text, the title gives up its wrap first (one ellipsized line),
+     *  then, if the body still has no line of room, it is shed; the body says "Enlarge to see N rows" in the
+     *  mode ink, fitted as the setup message is (wrap, 14px down to 9px, ellipsis, full text as its title). */
+    private drawEnlargeMessage(sc: HTMLElement, n: number, theme: Theme): void {
+        const p = this.contentPadding;
+        const inFlow = (): boolean => this.titleEl.style.display !== "none" && this.titleEl.getAttribute("data-nvt-shed") !== "true";
+        if (inFlow() && this.titleEl.getAttribute("data-nvt-fit") !== "line") {
+            this.chromeToLine(this.titleEl);
+            this.sizeFallback(sc);
+        }
+        if (inFlow() && this.contentFreeHeight() < 9 * 1.25) {
+            this.chromeToShed(this.titleEl);
+            this.sizeFallback(sc);
+        }
+        const width = Math.max(0, sc.clientWidth - p.left - p.right);
+        const height = Math.max(0, this.contentFreeHeight());
+        const ink = this.isHighContrast ? this.highContrastForeground
+            : this.readableInk(theme === "dark" ? surfaceTokens("dark").text : "#1a1a1a");
+        this.svg.append("text").classed("nvt-enlarge", true)
+            .attr("x", width / 2).attr("y", height / 2)
+            .attr("text-anchor", "middle")
+            .attr("dominant-baseline", "central")
+            .attr("font-size", "14px")
+            .attr("fill", ink)
+            .attr("font-family", "Segoe UI, Tahoma, Geneva, Verdana, sans-serif")
+            .text(`Enlarge to see ${n} ${n === 1 ? "row" : "rows"}`);
+        this.fitEmptyMessage(width, height);
     }
 
     private hasScrollRange(sc: HTMLElement): boolean {
