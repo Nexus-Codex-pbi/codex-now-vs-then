@@ -1234,6 +1234,39 @@ def t30(browser):
             ctx.close()
 
 
+ZERO_CHANGE_ROWS = [{'category': 'Flat', 'now': 23750, 'then': 23750}, {'category': 'Hair up', 'now': 23750.2, 'then': 23750},
+                    {'category': 'Hair down', 'now': 23749.8, 'then': 23750}, {'category': 'Up', 'now': 25000, 'then': 23750}]
+ZERO_CHANGE_JS = """() => Array.from(document.querySelectorAll('.metric-row')).map(r => ({
+  aria: r.getAttribute('aria-label') || '',
+  text: Array.from(r.querySelectorAll('text, tspan')).filter(e => !e.querySelector('tspan')).map(e => (e.textContent || '').trim()).join(' ')}))"""
+
+
+def t31(browser):
+    # Coordinator ruling 2026-11-23: a change that prints as zero carries no sign and no up/down arrow, in the chart
+    # text and the aria label, every style; a change that prints non-zero keeps both. Fails on 83091f5:
+    # 'East ... +0.0% +$0K', 'Hair up ... \u25b2 +0.0%'.
+    for fmt in ('both', 'percent'):
+        objects = {'comparisonSettings': {'valueFormat': 'currency', 'displayUnits': 'thousands', 'varianceFormat': fmt}}
+        for mode in ('dumbbell', 'tapered', 'arrow', 'trail'):
+            ctx, page, errors = mount(browser, ZERO_CHANGE_ROWS, mode, objects=objects)
+            try:
+                check(not errors, f'{fmt}/{mode}: page errors {errors[:2]}')
+                rows = page.evaluate(ZERO_CHANGE_JS)
+                check(len(rows) == 4, f'{fmt}/{mode}: {len(rows)} rows drawn')
+                for r in rows[:3]:
+                    change = r['aria'].split('Change ', 1)[-1]
+                    check(change.startswith('0.0%'), f'{fmt}/{mode}: zero change aria {r["aria"]!r}')
+                    check('+' not in change and '-' not in change and '\u2212' not in change, f'{fmt}/{mode}: signed zero change {r["aria"]!r}')
+                    check('\u25b2' not in r['text'] and '\u25bc' not in r['text'] and '+0' not in r['text'],
+                          f'{fmt}/{mode}: arrow or sign on a zero change: {r["text"]!r}')
+                up = rows[3]
+                check('Change +5.3%' in up['aria'], f'{fmt}/{mode}: a real rise lost its sign: {up["aria"]!r}')
+                if mode == 'dumbbell':
+                    check('\u25b2' in up['text'], f'{fmt}/{mode}: a real rise lost its arrow: {up["text"]!r}')
+            finally:
+                ctx.close()
+
+
 TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all modes', t05), ('T06', 'comet geometry', t06),
          ('T07', 'cross-mode identity', t07), ('T08', 'events', t08), ('T09', 'gradient ids + high contrast', t09),
          ('T10', 'formatting model', t10), ('T11', 'cleanup and motion', t11), ('T12', 'negative control: constant identity', t12),
@@ -1249,7 +1282,8 @@ TESTS = [('T04', '1180.2.4 battery, all modes', t04), ('T05', 'overflow, all mod
          ('T27', 'rows scroll, chrome never does, nothing half drawn, shed chrome reachable', t27),
          ('T28', 'Many Rows: 4000 rows per Comet style drawn inside the budget', t28),
          ('T29', 'batched category fit is the longest prefix that fits', t29),
-         ('T30', 'a value that rounds to zero never prints a signed zero', t30)]
+         ('T30', 'a value that rounds to zero never prints a signed zero', t30),
+         ('T31', 'a change that prints as zero carries no sign and no arrow', t31)]
 
 
 def main():

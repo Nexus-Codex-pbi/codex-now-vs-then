@@ -313,7 +313,7 @@ def c00(browser):
     finally:
         base.close()
         cur.close()
-    print(f'  C00 {n - len(bad)}/{n} identical to {BASE_REF} (2 fixtures x 4 marks x 6 looks x 2 colour sets x 4 variants); '
+    print(f'  C00 {n - len(bad)}/{n} identical to {BASE_REF} (2 fixtures x 4 marks x 6 looks x 2 colour sets x {len(VARIANTS)} variants); '
           f'registered deltas {list(legacy_deltas.DELTAS)} applied in {rewritten}/{n}; comet renders with U+2212 read back: {minus}')
     print(f'  C00 teeth (must be > 0): {neg} of {n // len(VARIANTS)} cases differ from {BASE_REF} with the properties switched')
     print(f'  C00 registered move (e2a41a1, set colours drawn as set under a forced mode): {moved} of {moved_n} forced/set '
@@ -378,6 +378,9 @@ def k01(browser):
 
 @case('K02', 'Keep report colours: the owner case, Value Color Green / Orange / Red on Dark, as rule-shaped card-level objects')
 def k02(browser):
+    # Bold text starting with a digit = the Now values. Since d130f59 a zero change prints unsigned ("0%"), so the
+    # variance badge of the equal row also starts with a digit; it ends in "%" and is excluded (default formats
+    # here: no Now value ends in "%").
     rig = Rig(browser, BUNDLE)
     try:
         got = {}
@@ -385,7 +388,7 @@ def k02(browser):
             for c in ('Green', 'Orange', 'Red'):
                 cx = {'mode': 'dark', **({'keepReportColours': True} if keep else {})}
                 rig.mount({'labelSettings': {'valueColor': solid(c)}, 'codexTheme': cx})
-                got[(keep, c)] = rig.page.evaluate("() => Array.from(document.querySelectorAll('#host g.metric-row text')).filter(t => /^[0-9]/.test(t.textContent.trim()) && t.getAttribute('font-weight') === '700').map(t => getComputedStyle(t).fill)")
+                got[(keep, c)] = rig.page.evaluate("() => Array.from(document.querySelectorAll('#host g.metric-row text')).filter(t => /^[0-9]/.test(t.textContent.trim()) && !/%$/.test(t.textContent.trim()) && t.getAttribute('font-weight') === '700').map(t => getComputedStyle(t).fill)")
     finally:
         rig.close()
     bad = []

@@ -30,7 +30,8 @@ PY
   [ -z "$(git status --porcelain -- src)" ] || { echo "MUTATION $name: tree not clean after revert"; fail=1; }
 }
 run_mutation M1-geometry 'const margin = { left: 16, right: 16, top: 12, bottom: 8 };' 'const margin = { left: 16.5, right: 16, top: 12, bottom: 8 };'
-run_mutation M2-text '; Change ${this.formatVariance(row).varText}`)' '; Change: ${this.formatVariance(row).varText}`)'
+# e52e660 made the aria label read formatVariance(row, true) (tooltip/aria text); the anchor follows it.
+run_mutation M2-text '; Change ${this.formatVariance(row, true).varText}`)' '; Change: ${this.formatVariance(row, true).varText}`)'
 # leave the bundle matching the (restored) source
 node "$HERE/build.cjs" >/dev/null 2>&1
 [ -z "$(git status --porcelain -- src)" ] && echo "tree clean after mutations" || { echo "TREE DIRTY"; fail=1; }
