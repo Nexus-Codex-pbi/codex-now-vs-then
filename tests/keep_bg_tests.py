@@ -409,7 +409,13 @@ def k02(browser):
     check(not bad, f'Now value on Dark with the toggle on: {bad}')
 
 
-@case('K03', 'Untouched defaults under Dark / Neon / Light take the mode ink: every text >= 4.5:1 on the forced surface; high contrast wins')
+# The mode's track token (src/shared/designTokens.ts SURFACE_TOKENS[theme].track): an untouched Track Color (the D-16
+# sentinel #1c1c3a) under a forced mode must paint this, never the sentinel. Dark's token IS the sentinel, so only
+# forced Light can tell a sentinel leak from the token (MK3-track-keep-takes-sentinel).
+TRACK_TOKEN = {'dark': 'rgb(28, 28, 58)', 'neon': 'rgb(28, 28, 58)', 'light': 'rgb(226, 228, 239)'}
+
+
+@case('K03', 'Untouched defaults under Dark / Neon / Light take the mode ink: every text >= 4.5:1 on the forced surface; an untouched track takes the mode token; high contrast wins')
 def k03(browser):
     # Re-expected for the withdrawn Keep report colours (e2a41a1; owner ruling 2026-11-21), as pbiHeatmapMatrix 18f43ba
     # did: the toggle is gone, so K03 no longer compares it on and off (C00 covers a stale saved value). What is left of
@@ -418,13 +424,18 @@ def k03(browser):
     # Forced Dark / Neon sit on a light page and Light on a dark page, so a default painted as the page would give it
     # fails. High contrast still wins over a forced mode with colours set.
     rig = Rig(browser, BUNDLE)
-    n, bad, lows, lowest = 0, [], [], []
+    n, bad, lows, lowest, tracks_seen = 0, [], [], [], {}
     try:
         for mark in MARKS:
             for mname, codex in FORCED.items():
                 page = 'dark' if mname == 'light' else 'light'
                 rig.mount(render.deep_merge(render.deep_merge(MARKS[mark], TITLE), {'codexTheme': codex}), page)
                 g = rig.page.evaluate(GATHER)
+                tracks = rig.page.evaluate(TRACKS_JS)
+                if tracks:
+                    tracks_seen[mname] = tracks_seen.get(mname, 0) + 1
+                    if set(tracks) != {TRACK_TOKEN[mname]}:
+                        bad.append(f'{mark} {mname}: untouched track {sorted(set(tracks))} want the mode token {TRACK_TOKEN[mname]}')
                 (r, gr, bl), alpha = rgba(g['bg'])
                 n += 1
                 if alpha < 1:
@@ -451,6 +462,8 @@ def k03(browser):
                 bad.append(f'hc {mark}: {inks}')
     finally:
         rig.close()
+    print(f'  K03 marks drawing an untouched track, per forced mode: {tracks_seen}')
+    check(tracks_seen.get('light'), 'no mark drew a track under forced Light (the token check would be vacuous)')
     print(f'  K03 {n - len(bad)}/{n} hold; lowest text contrast per forced render: {lows}; lowest overall: {min(lowest, key=lambda t: float(t.rsplit(" at ", 1)[1][:-2])) if lowest else None}')
     check(not bad, f'{bad[:6]}')
 
