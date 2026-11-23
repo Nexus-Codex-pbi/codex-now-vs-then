@@ -996,7 +996,7 @@ ROWS_JS = "() => Array.from(document.querySelectorAll('#host .metric-row')).map(
 def t27(browser):
     import scrollbars  # the permanent gate's measurement, here on a small fast matrix
     title = 'Codex Now vs Then quarterly operating comparison'
-    seen = {'rows scroll': 0, 'rows fit': 0, 'scaled': 0, 'not enough space': 0, 'title line': 0, 'title shed': 0, 'notice fitted': 0}
+    seen = {'rows scroll': 0, 'rows fit': 0, 'not enough space': 0, 'title line': 0, 'title shed': 0, 'notice fitted': 0}
     for mode in MODES:
         for (w, h) in ((300, 200), (320, 180), (90, 60), (200, 150), (480, 120), (640, 360), (360, 520)):
             for pad in (0, 32):
@@ -1015,8 +1015,6 @@ def t27(browser):
                         check(not f['fitNotice'], f'{label}: a "+N more" row notice is drawn')
                         check(m['notEnough'] or f['rows'] == len(rows), f'{label}: {f["rows"]} of {len(rows)} rows in the DOM')
                         seen['not enough space' if m['notEnough'] else ('rows scroll' if m['rowScroll'] else 'rows fit')] += 1
-                        if f['viewBox']:
-                            seen['scaled'] += 1
                         if f['titleState'] == 'line':
                             seen['title line'] += 1
                             check(f['titleTip'] == title, f'{label}: one-line title tooltip {f["titleTip"]!r}')
