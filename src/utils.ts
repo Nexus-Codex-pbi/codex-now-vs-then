@@ -1,3 +1,5 @@
+import { formatModelNumberInUnits } from "./shared/numberFormat";
+
 /**
  * Shared utilities for Codex PBI Custom Visuals
  * Codex Brand tokens + formatting helpers
@@ -34,24 +36,18 @@ export function safeNumber(v: any): number | null {
     return isNaN(n) ? null : n;
 }
 
-/** Format a number with display units (auto/none/thousands/millions/billions) */
-export function formatValue(value: number, units: string = "auto", decimals: number = 1): string {
+/** A fixed-decimals number pattern for the shared formatter: "0", "0.0", "0.00" ... (no grouping, as before). */
+export function fixedPattern(decimals: number): string {
+    return decimals > 0 ? "0." + "0".repeat(decimals) : "0";
+}
+
+/** Format a number with display units (auto/none/thousands/millions/billions) through the shared
+ *  formatter (owner ruling 2026-11-21): the same digits as the old toFixed text, the locale's marks,
+ *  and never a signed zero ("-0.0"). */
+export function formatValue(value: number, units: string = "auto", decimals: number = 1, locale?: string): string {
     if (value === null || value === undefined || isNaN(value)) return "—";
-
-    const abs = Math.abs(value);
-    let divisor = 1;
-    let suffix = "";
-
-    if (units === "auto") {
-        if (abs >= 1e9) { divisor = 1e9; suffix = "B"; }
-        else if (abs >= 1e6) { divisor = 1e6; suffix = "M"; }
-        else if (abs >= 1e3) { divisor = 1e3; suffix = "K"; }
-    } else if (units === "thousands") { divisor = 1e3; suffix = "K"; }
-    else if (units === "millions") { divisor = 1e6; suffix = "M"; }
-    else if (units === "billions") { divisor = 1e9; suffix = "B"; }
-
-    const scaled = value / divisor;
-    return scaled.toFixed(decimals) + suffix;
+    const { divisor, suffix } = unitScale(Math.abs(value), units);
+    return formatModelNumberInUnits(value, fixedPattern(decimals), divisor, suffix, locale);
 }
 
 /** The display unit formatValue applies to a magnitude: divisor and suffix ("K", "M", "B", or 1 and ""). */

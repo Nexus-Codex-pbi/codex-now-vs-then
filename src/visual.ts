@@ -22,8 +22,8 @@ import ISandboxExtendedColorPalette = powerbi.extensibility.ISandboxExtendedColo
 import DataView = powerbi.DataView;
 
 import { VisualFormattingSettingsModel, alignSelfFor, textAlignFor, CONTENT_PADDING_MAX } from "./settings";
-import { formatValue, unitScale, clamp } from "./utils";
-import { formatModelNumberInUnits } from "./shared/numberFormat";
+import { formatValue, fixedPattern, unitScale, clamp } from "./utils";
+import { formatModelNumber, formatModelNumberInUnits, formatModelNumberInUnitsCompact } from "./shared/numberFormat";
 import {
     resolveMarkStyle, resolveCometStyle, nextCometInstance, renderComet, computeCometContentHeight, CATEGORY_CAP, cometMinus,
     CometContext, CometRow, RowColors, TextStyle,
@@ -1524,8 +1524,10 @@ export class Visual implements IVisual {
             // Comet negatives use U+2212 (pill, trail line, values, ticks, tooltip, aria); the
             // dumbbell keeps formatRowValue / formatVariance untouched.
             fmt: (value, row) => cometMinus(this.formatRowValue(value, row as MetricRow)),
-            variance: (row) => {
-                const v = this.formatVariance(row as MetricRow);
+            fmtFull: (value, row) => cometMinus(this.formatRowValue(value, row as MetricRow, false, true)),
+            changePct: (row) => cometMinus(this.formatChangePct(row as MetricRow)),
+            variance: (row, full) => {
+                const v = this.formatVariance(row as MetricRow, !!full);
                 const parts = v.parts.map(cometMinus);
                 return { ...v, parts, varText: parts.join(" ") };
             },
@@ -1595,33 +1597,42 @@ export class Visual implements IVisual {
         return contentH;
     }
 
-    private formatRowValue(value: number, row: MetricRow, difference = false): string {
+    /** A row value through the shared formatter (owner ruling 2026-11-21). `full` is the tooltip and
+     *  screen-reader text (formatModelNumberInUnits, "$12.50K"); otherwise in-chart text, which under
+     *  display units drops a currency value's trailing zeros (formatModelNumberInUnitsCompact, "$12.5K"). */
+    private formatRowValue(value: number, row: MetricRow, difference = false, full = false): string {
         const comp = this.formattingSettings.comparisonCard;
         const format = row.rowFormat || String(comp.valueFormat.value?.value || "auto");
         const decimals = clamp(comp.decimalPlaces.value, 0, 6);
-        if (format === "percent") return value.toFixed(decimals) + (difference ? " pp" : "%");
+        const locale = this.host.locale;
+        if (format === "percent") return formatModelNumber(value, fixedPattern(decimals), locale) + (difference ? " pp" : "%");
         const units = unitFor(String(comp.displayUnits.value?.value || "default"), format);
         if (format === "currency") {
             // Owner rule 2026-11-22: currency always prints 2 decimals, under display units too ("$1.23M"),
             // through the shared formatter. The sign stays outside the symbol as before ("-$2.50K").
             const { divisor, suffix } = unitScale(Math.abs(value), units);
-            const magnitude = formatModelNumberInUnits(Math.abs(value), "$#,0.00", divisor, suffix, this.host.locale);
+            const magnitude = (full ? formatModelNumberInUnits : formatModelNumberInUnitsCompact)(Math.abs(value), "$#,0.00", divisor, suffix, locale);
             const sign = value < 0 && /[1-9]/.test(magnitude) ? "-" : "";
             return sign + magnitude;
         }
-        return formatValue(value, units, decimals);
+        return formatValue(value, units, decimals, locale);
     }
 
-    private formatVariance(row: MetricRow): { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean } {
+    /** Percentage change, one decimal, through the shared formatter; "+" on a rise. */
+    private formatChangePct(row: MetricRow): string {
+        if (row.changePct === null) return NO_VALUE;
+        return (row.change >= 0 ? "+" : "") + formatModelNumber(row.changePct, "0.0", this.host.locale) + "%";
+    }
+
+    private formatVariance(row: MetricRow, full = false): { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean } {
         const format = String(this.formattingSettings.comparisonCard.varianceFormat.value?.value || "percent");
         const noBaselineOnly = row.changePct === null && format === "percent";
         const parts: string[] = [];
         if (format === "percent" || format === "both") {
-            parts.push(row.changePct === null ? NO_VALUE
-                : (row.changePct >= 0 ? "+" : "") + row.changePct.toFixed(1) + "%");
+            parts.push(this.formatChangePct(row));
         }
         if (format === "absolute" || format === "both") {
-            parts.push((row.change >= 0 ? "+" : "") + this.formatRowValue(row.change, row, true));
+            parts.push((row.change >= 0 ? "+" : "") + this.formatRowValue(row.change, row, true, full));
         }
         return {
             varText: parts.join(" "),
@@ -2048,6 +2059,8 @@ export class Visual implements IVisual {
 
         // Helper for tooltip value formatting
         const fmtRowVal = (v: number, row: MetricRow): string => this.formatRowValue(v, row);
+        const fmtRowFull = (v: number, row: MetricRow): string => this.formatRowValue(v, row, false, true);
+        const changePctText = (row: MetricRow): string => this.formatChangePct(row);
 
         // ── v2 numeric axis gridlines (Shared axis mode only — Independent
         // per-category has no single scale to tick against; matches the
@@ -2152,7 +2165,7 @@ export class Visual implements IVisual {
                 .classed("metric-row", true)
                 .attr("tabindex", 0)
                 .attr("role", "button")
-                .attr("aria-label", `${row.category}; ${thenLabelText} ${fmtRowVal(row.thenValue, row)}; ${nowLabelText} ${fmtRowVal(row.nowValue, row)}; Change ${this.formatVariance(row).varText}`)
+                .attr("aria-label", `${row.category}; ${thenLabelText} ${fmtRowFull(row.thenValue, row)}; ${nowLabelText} ${fmtRowFull(row.nowValue, row)}; Change ${this.formatVariance(row, true).varText}`)
                 .style("color", catColor)
                 .attr("transform", `translate(0, ${yBase})`);
 
@@ -2170,11 +2183,9 @@ export class Visual implements IVisual {
             g.on("mousemove", function (event: MouseEvent) {
                 const items: VisualTooltipDataItem[] = [
                     { displayName: "Category", value: rowRef.category },
-                    { displayName: nowLabelText, value: fmtRowVal(rowRef.nowValue, rowRef) },
-                    { displayName: thenLabelText, value: fmtRowVal(rowRef.thenValue, rowRef) },
-                    { displayName: "Percentage Change", value: rowRef.changePct === null
-                        ? NO_VALUE
-                        : (rowRef.change >= 0 ? "+" : "") + rowRef.changePct.toFixed(1) + "%" }
+                    { displayName: nowLabelText, value: fmtRowFull(rowRef.nowValue, rowRef) },
+                    { displayName: thenLabelText, value: fmtRowFull(rowRef.thenValue, rowRef) },
+                    { displayName: "Percentage Change", value: changePctText(rowRef) }
                 ];
                 tooltipSvc.show({
                     coordinates: [event.clientX, event.clientY],

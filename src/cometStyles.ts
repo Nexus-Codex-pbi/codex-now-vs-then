@@ -148,7 +148,11 @@ export interface CometContext {
     /** Row scale for a range; row = null gives the shared scale. */
     scaleFor: (row: CometRow | null, range: [number, number]) => Scale;
     fmt: (value: number, row: CometRow) => string;
-    variance: (row: CometRow) => { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean };
+    /** Tooltip and screen-reader text: under display units a currency value keeps 2 decimals ("$12.50K"). */
+    fmtFull: (value: number, row: CometRow) => string;
+    /** Percentage change through the shared formatter, as the tooltip prints it. */
+    changePct: (row: CometRow) => string;
+    variance: (row: CometRow, full?: boolean) => { varText: string; parts: string[]; arrow: string; noBaselineOnly: boolean };
     measure: (text: string, size: number, family: string, weight: string) => number;
     /** Measure many strings in one layout so later measure() calls for them are cache hits (rule 7). */
     prefetch: (texts: string[], size: number, family: string, weight: string) => void;
@@ -269,13 +273,13 @@ function text(parent: AnySel | GSel | SvgSel, ctx: CometContext, value: string, 
 /** The row group: `<g class="metric-row">` with datum(row), so the Visual's context-menu handler
  *  (closest(".metric-row")) still resolves the identity. Decoration sits inside it. */
 function bindRowInteractions(ctx: CometContext, row: CometRow, y: number, rowH: number): GSel {
-    const fmt = (v: number): string => ctx.fmt(v, row);
+    const fmt = (v: number): string => ctx.fmtFull(v, row);
     const g = ctx.svg.append("g")
         .datum(row)
         .classed("metric-row", true)
         .attr("tabindex", 0)
         .attr("role", "button")
-        .attr("aria-label", `${row.category}; ${ctx.thenLabel} ${fmt(row.thenValue)}; ${ctx.nowLabel} ${fmt(row.nowValue)}; Change ${ctx.variance(row).varText}`)
+        .attr("aria-label", `${row.category}; ${ctx.thenLabel} ${fmt(row.thenValue)}; ${ctx.nowLabel} ${fmt(row.nowValue)}; Change ${ctx.variance(row, true).varText}`)
         .style("color", ctx.cat.color)
         .attr("transform", `translate(0, ${y})`) as unknown as GSel;
     mark(g);
@@ -295,9 +299,7 @@ function bindRowInteractions(ctx: CometContext, row: CometRow, y: number, rowH: 
             { displayName: "Category", value: rowRef.category },
             { displayName: ctx.nowLabel, value: fmt(rowRef.nowValue) },
             { displayName: ctx.thenLabel, value: fmt(rowRef.thenValue) },
-            { displayName: "Percentage Change", value: rowRef.changePct === null
-                ? "—"
-                : cometMinus((rowRef.change >= 0 ? "+" : "") + rowRef.changePct.toFixed(1) + "%") }
+            { displayName: "Percentage Change", value: rowRef.changePct === null ? "—" : ctx.changePct(rowRef) }
         ];
         tooltipSvc.show({
             coordinates: [event.clientX, event.clientY],
