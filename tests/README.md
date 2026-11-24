@@ -19,7 +19,9 @@ python3 tests/padding_tests.py            # Content padding tests P01-P07 (P01 b
 bash tests/padding_mutations.sh           # can P02-P06 fail? one source mutation each
 python3 tests/padding_measure.py          # print the canvas and ink insets per mode / side / size
 python3 tests/keep_bg_tests.py            # C00 head control, Keep report colours K01-K04, Show Background B01-B05
-bash tests/keep_bg_mutations.sh           # can K01-K04 / B01-B05 fail? one source mutation each (MA1, MA3-MA5 (MA2 retired with the withdrawn toggle), MB1-MB6, MC2-MC7, MK1-MK3)
+python3 tests/desk12_cases.py             # desk round 12: forced Light/Dark text inks D12-1..D12-4 (NVT_OUT bundle)
+node tests/desk12-unit.cjs                # desk round 12: hueKeptInk unit case (6 checks)
+bash tests/keep_bg_mutations.sh           # can K01-K04 / B01-B05 fail? one source mutation each (MA1, MA3 (MA2 retired with the withdrawn toggle; MA4, MA5 retired in desk round 12, see tests/desk12_cases.py D12-3), MB1-MB6, MC2-MC7, MK1-MK3)
 python3 tests/keep_bg_sheets.py           # the two review contact sheets (tests/screenshots/)
 python3 tests/schema_check.py             # capabilities vs d8742a2: only the listed properties added, order kept
 bash tests/comet_mutations.sh             # can the Comet tests T04-T24 fail? seven source mutations
@@ -28,6 +30,8 @@ bash tests/comet_mutations.sh             # can the Comet tests T04-T24 fail? se
 ## Keep report colours
 
 `codexTheme.keepReportColours` (bool, default false, shown only when Dark / Light / Neon is forced). A conditional-formatting rule result and a static swatch arrive on the same `metadata.objects` field, so the forced-mode guard (`forcedInk`) cannot exempt a rule; with the toggle on, every `forcedInk` site paints an explicitly set colour as set (`guardInk` in `src/visual.ts`), and an explicitly set direction colour no longer arms the readability guard on its text. Untouched defaults still take the mode ink; high contrast still wins. The toggle also keeps a report-set Track Color verbatim in both `chrome()` wrappers (K04); the untouched sentinel still takes the mode token. K01 attributes painted text colours to sites by giving the three sites of one render three different canonical colours (Green and #008000 are the same colour, so they never share a render). `host.js` can deliver per-category objects (`instanceObjects`, the wildcard-selector rule path) and a palette foreground (`paletteForeground`).
+
+Desk round 12 (owner rule 2026-11-23) supersedes the TEXT half of the above: under a forced mode every text paint goes through `forcedInk` against its surface, explicit colours included; `guardInk` no longer short-circuits, and direction text uses `directionText` (hue kept at a lighter/darker shade, `src/textInk.ts`). A colour name is judged as the colour it names (`cssHex`). Marks, the Track Color and conditional-formatting rule results stay as set. K01/K02 were re-expected to this rule.
 
 ## Show Background
 
