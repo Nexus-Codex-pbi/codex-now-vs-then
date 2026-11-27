@@ -1272,6 +1272,15 @@ export class Visual implements IVisual {
             ? preferred : contrastInk(surface, "#000000", "#ffffff");
     }
 
+    /** The Power BI picker can repeat the static swatch in the categorical wildcard objects.
+     * A match is still authored ink; distinct resolved rule colours retain the suite fx exemption. */
+    private resolveNowValueInk(objects: powerbi.DataViewObjects | undefined, guardedInk: string): string {
+        if (this.isHighContrast) return this.highContrastForeground;
+        const resolved = this.valueColorHelper?.getColorForMeasure(objects, "nowValue");
+        const authored = this.formattingSettings.labelCard.valueColor.value.value;
+        return resolved && isFxResolved(resolved, authored) ? resolved : guardedInk;
+    }
+
     private secondaryInk(): string {
         return mutedInk(contrastInk(this.currentSurface, "#000000", "#ffffff"), this.currentSurface);
     }
@@ -1493,9 +1502,7 @@ export class Visual implements IVisual {
             };
             const badgeInk = inkOn(badgeSurface);
             const changeInk = inkOn(this.currentSurface);
-            const nowInk = this.isHighContrast
-                ? this.highContrastForeground
-                : (this.valueColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? valColor);
+            const nowInk = this.resolveNowValueInk(instanceObjects, valColor);
             return { dir, nowInk, badgeDir, badgeInk, changeInk };
         };
 
@@ -2578,9 +2585,7 @@ export class Visual implements IVisual {
                 // (valueColorHelper, TEXT-02) against this row's own per-
                 // instance object overrides, falling back to the static Value
                 // Color swatch when no rule is bound.
-                const resolvedNowValueColor = this.isHighContrast
-                    ? this.highContrastForeground
-                    : (this.valueColorHelper?.getColorForMeasure(instanceObjects, "nowValue") ?? valColor);
+                const resolvedNowValueColor = this.resolveNowValueInk(instanceObjects, valColor);
                 const nowValText = g.append("text")
                     .attr("x", valueX[idx][1]).attr("y", valY)
                     .attr("text-anchor", nowAnchor)
