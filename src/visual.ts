@@ -1272,13 +1272,34 @@ export class Visual implements IVisual {
             ? preferred : contrastInk(surface, "#000000", "#ffffff");
     }
 
-    /** The Power BI picker can repeat the static swatch in the categorical wildcard objects.
-     * A match is still authored ink; distinct resolved rule colours retain the suite fx exemption. */
-    private resolveNowValueInk(objects: powerbi.DataViewObjects | undefined, guardedInk: string): string {
+    /** Desktop can persist a plain Value Color only in the wildcard selector, without a global swatch.
+     * Use a uniform result only in that ambiguous default-swatch case; per-row rules remain as authored. */
+    private uniformWildcardNowInk(): string | undefined {
+        if (!this.codex || this.codex.mode === "auto"
+            || this.formattingSettings.labelCard.valueColor.value.value.toLowerCase() !== "#333333") return undefined;
+        const instances = this.categoricalCategories?.objects;
+        if (!instances?.length || !this.valueColorHelper) return undefined;
+        let uniform: string | undefined;
+        for (const objects of instances) {
+            const value = this.valueColorHelper.getColorForMeasure(objects, "nowValue");
+            if (!value) return undefined;
+            if (uniform && isFxResolved(value, uniform)) return undefined;
+            uniform = value;
+        }
+        return uniform;
+    }
+
+    private resolveNowValueInk(objects: powerbi.DataViewObjects | undefined, guardedInk: string,
+        uniformWildcard: string | undefined): string {
         if (this.isHighContrast) return this.highContrastForeground;
         const resolved = this.valueColorHelper?.getColorForMeasure(objects, "nowValue");
         const authored = this.formattingSettings.labelCard.valueColor.value.value;
-        return resolved && isFxResolved(resolved, authored) ? resolved : guardedInk;
+        if (!resolved || !isFxResolved(resolved, authored)) return guardedInk;
+        const codex = this.codex;
+        if (codex && uniformWildcard && !isFxResolved(resolved, uniformWildcard)) {
+            return this.guardInk(resolved, guardedInk, codex, false);
+        }
+        return resolved;
     }
 
     private secondaryInk(): string {
@@ -1412,6 +1433,7 @@ export class Visual implements IVisual {
         const valFontSize = clamp(lbl.valueFontSize.value, 8, 24);
         let valColor = ink(lbl.valueColor.value.value,
             this.readableInk(theme === "dark" ? surfaceTokens("dark").text : "#333333"), "#333333");
+        const uniformWildcardNowInk = this.uniformWildcardNowInk();
         const thenFontSize = clamp(lbl.thenFontSize.value, 8, 24);
         let thenValueColor = ink(lbl.thenColor.value.value, this.secondaryInk(), "#5e5d5a");
         const badgeFontSize = clamp(lbl.badgeFontSize.value, 8, 20);
@@ -1502,7 +1524,7 @@ export class Visual implements IVisual {
             };
             const badgeInk = inkOn(badgeSurface);
             const changeInk = inkOn(this.currentSurface);
-            const nowInk = this.resolveNowValueInk(instanceObjects, valColor);
+            const nowInk = this.resolveNowValueInk(instanceObjects, valColor, uniformWildcardNowInk);
             return { dir, nowInk, badgeDir, badgeInk, changeInk };
         };
 
@@ -1967,6 +1989,7 @@ export class Visual implements IVisual {
         const valFontSize = clamp(lbl.valueFontSize.value, 8, 24);
         let valColor = ink(lbl.valueColor.value.value,
             this.readableInk(theme === "dark" ? surfaceTokens("dark").text : "#333333"), "#333333");
+        const uniformWildcardNowInk = this.uniformWildcardNowInk();
         const thenFontSize = clamp(lbl.thenFontSize.value, 8, 24);
         let thenValueColor = ink(lbl.thenColor.value.value, this.secondaryInk(), "#5e5d5a");
         const badgeFontSize = clamp(lbl.badgeFontSize.value, 8, 20);
@@ -2585,7 +2608,7 @@ export class Visual implements IVisual {
                 // (valueColorHelper, TEXT-02) against this row's own per-
                 // instance object overrides, falling back to the static Value
                 // Color swatch when no rule is bound.
-                const resolvedNowValueColor = this.resolveNowValueInk(instanceObjects, valColor);
+                const resolvedNowValueColor = this.resolveNowValueInk(instanceObjects, valColor, uniformWildcardNowInk);
                 const nowValText = g.append("text")
                     .attr("x", valueX[idx][1]).attr("y", valY)
                     .attr("text-anchor", nowAnchor)

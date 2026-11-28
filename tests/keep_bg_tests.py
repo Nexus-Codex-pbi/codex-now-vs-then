@@ -169,7 +169,7 @@ class Rig:
         cfg = render.deep_merge({'width': SIZE[0], 'height': SIZE[1], 'rows': rows or ROWS, 'objects': objects,
                                  'strings': STRINGS}, render.THEMES[theme])
         if instance:
-            cfg['instanceObjects'] = [instance for _ in (rows or ROWS)]
+            cfg['instanceObjects'] = instance if isinstance(instance, list) else [instance for _ in (rows or ROWS)]
         if palette_fg:
             cfg['paletteForeground'] = palette_fg
         self.page.goto('about:blank')  # a new document realm: no global from the previous mount survives
