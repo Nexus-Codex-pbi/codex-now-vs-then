@@ -190,6 +190,8 @@ export class Visual implements IVisual {
 
     // Conditional formatting (fx) state — Positive Colour (TRANS-04)
     private categoricalCategories: powerbi.DataViewCategoryColumn | undefined;
+    private metadataObjects: powerbi.DataViewObjects | undefined;
+    private wildcardInkCache = new Map<string, string>();
     private positiveColorHelper: ColorHelper | null = null;
 
     // Conditional formatting (fx) state — Now Value Colour (TEXT-02)
@@ -491,6 +493,8 @@ export class Visual implements IVisual {
             });
 
             this.categoricalCategories = dataView?.categorical?.categories?.[0];
+            this.metadataObjects = dataView?.metadata?.objects;
+            this.wildcardInkCache.clear();
 
             let rows = this.parseData(dataView);
             // 1180.2.4: a reading that cannot be placed on the domain the renderer actually uses
@@ -1302,6 +1306,32 @@ export class Visual implements IVisual {
         return resolved;
     }
 
+    /** Desktop 2026-11-28 wildcard constant (Lyra, test-report-f785b98c): Power BI Desktop saves a CONSTANT swatch for
+     *  a wildcard-selector slice only as per-instance objects, so metadata.objects carries nothing and every category
+     *  row arrives with the same colour, which isFxResolved reads as an fx rule and the direction TEXT painted
+     *  verbatim (#F5F5F5 change text on forced Light, 1.09:1). A colour identical on every row, with nothing saved in
+     *  metadata.objects, is the author's constant: under a forced mode its TEXT takes the guard a saved swatch takes.
+     *  The mark keeps the colour. "" when the rows differ, any row lacks the property, the property is saved in
+     *  metadata.objects, or the mode is Automatic. Cached per dataView. */
+    private wildcardConstantInk(objectName: string, propertyName: string): string {
+        const codex = this.codex;
+        if (!codex || codex.mode === "auto") return "";
+        const key = objectName + "." + propertyName;
+        const hit = this.wildcardInkCache.get(key);
+        if (hit !== undefined) return hit;
+        let common = "";
+        const instances = this.categoricalCategories?.objects;
+        if (!this.metadataObjects?.[objectName]?.[propertyName] && instances?.length) {
+            for (const objects of instances) {
+                const c = (objects?.[objectName]?.[propertyName] as powerbi.Fill | undefined)?.solid?.color;
+                if (!c || (common && c.toLowerCase() !== common.toLowerCase())) { common = ""; break; }
+                common = c;
+            }
+        }
+        this.wildcardInkCache.set(key, common);
+        return common;
+    }
+
     private secondaryInk(): string {
         return mutedInk(contrastInk(this.currentSurface, "#000000", "#ffffff"), this.currentSurface);
     }
@@ -1484,6 +1514,7 @@ export class Visual implements IVisual {
             ? this.guardInk(endpointRaw, contrastInk(this.currentSurface, "#000000", "#ffffff"), codex, false)
             : endpointRaw;
 
+        const wcPositive = this.wildcardConstantInk("comparisonSettings", "positiveColor");
         const colors = (row: CometRow): RowColors => {
             const instanceObjects = this.categoricalCategories?.objects?.[row.categoryIndex];
             const resolvedPositive = this.isHighContrast
@@ -1492,6 +1523,9 @@ export class Visual implements IVisual {
             const dir = row.direction === "positive" ? resolvedPositive
                 : row.direction === "negative" ? negativeColor : (this.forcedOff ? neutralMark : neutralColor);
             const fxRow = row.direction === "positive" && isFxResolved(resolvedPositive, positiveColor);
+            // Desktop 2026-11-28 wildcard constant: a row-uniform Positive Colour is the author's swatch, so its TEXT
+            // is guarded like a saved one; the mark (dir) keeps it verbatim. See wildcardConstantInk.
+            const fxText = fxRow && !(wcPositive && resolvedPositive.toLowerCase() === wcPositive.toLowerCase());
             const automaticDirection = (row.direction === "positive"
                 ? comp.positiveColor.value.value === "#007064" && !fxRow
                 : row.direction === "negative" ? comp.negativeColor.value.value === "#e60e22"
@@ -1520,7 +1554,7 @@ export class Visual implements IVisual {
                     : badgeColorOverride;
                 return this.isHighContrast
                     ? this.highContrastForeground
-                    : (overrideInk || this.directionText(badgeDir, automaticBadge, inkOverride, fxRow && badgeDir === resolvedPositive, surfaceHex));
+                    : (overrideInk || this.directionText(badgeDir, automaticBadge, inkOverride, fxText && badgeDir === resolvedPositive, surfaceHex));
             };
             const badgeInk = inkOn(badgeSurface);
             const changeInk = inkOn(this.currentSurface);
@@ -2259,6 +2293,7 @@ export class Visual implements IVisual {
             { size: valFontSize, family: valueFontFamily, weight: valueWeight, style: valueStyle, decoration: valueDecoration, tabular: true },
             rows.map(row => fmtRowVal(row.nowValue, row)));
 
+        const wcPositive = this.wildcardConstantInk("comparisonSettings", "positiveColor");
         // Render each row
         rows.forEach((row, idx) => {
             const yBase = margin.top + idx * totalRowHeight;
@@ -2286,6 +2321,9 @@ export class Visual implements IVisual {
             // resolved, so a rule reaching the row by any path the presence
             // test cannot see still counts as data.
             const fxRow = row.direction === "positive" && isFxResolved(resolvedPositiveColor, positiveColor);
+            // Desktop 2026-11-28 wildcard constant: a row-uniform Positive Colour is the author's swatch, so its TEXT
+            // (endpoint caption, badge) is guarded like a saved one; the mark keeps it verbatim. See wildcardConstantInk.
+            const fxText = fxRow && !(wcPositive && resolvedPositiveColor.toLowerCase() === wcPositive.toLowerCase());
             const automaticDirection = (row.direction === "positive"
                 ? comp.positiveColor.value.value === "#007064" && !fxRow
                 : row.direction === "negative" ? comp.negativeColor.value.value === "#e60e22"
@@ -2558,7 +2596,7 @@ export class Visual implements IVisual {
                     : (endpointOverrideInk || neutralColor);
                 const nowFill = this.isHighContrast
                     ? this.highContrastForeground
-                    : (endpointOverrideInk || this.directionText(textDir, automaticDirection, inkOverride, fxRow && textDir === resolvedPositiveColor));
+                    : (endpointOverrideInk || this.directionText(textDir, automaticDirection, inkOverride, fxText && textDir === resolvedPositiveColor));
                 const thenWeight = endpointLabelBold ? "700" : "400";
                 const nowWeight = endpointLabelBold ? "700" : "600";
 
@@ -2717,7 +2755,7 @@ export class Visual implements IVisual {
                     : badgeColorOverride;
                 const badgeFill = this.isHighContrast
                     ? this.highContrastForeground
-                    : (badgeOverrideInk || this.directionText(badgeDirColor, automaticBadge, inkOverride, fxRow && badgeDirColor === resolvedPositiveColor, badgeSurface));
+                    : (badgeOverrideInk || this.directionText(badgeDirColor, automaticBadge, inkOverride, fxText && badgeDirColor === resolvedPositiveColor, badgeSurface));
                 const badgeText = g.append("text")
                     .attr("x", badgeX + pillWidth / 2)
                     .attr("y", badgeY)
@@ -2937,6 +2975,8 @@ export class Visual implements IVisual {
         this.gradientDefs = null;
         this.borderRect = null;
         this.categoricalCategories = undefined;
+        this.metadataObjects = undefined;
+        this.wildcardInkCache.clear();
         this.codex = null;
         this.positiveColorHelper = null;
         this.valueColorHelper = null;
